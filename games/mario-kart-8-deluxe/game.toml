@@ -1,31 +1,31 @@
-# MARIO KART 8 DELUXE, projeto NX2Jaguar. Todas as chaves: docs/PROFILE.md.
-# As pastas do seu jogo vao em game.local.toml (modelo: game.local.toml.example), que o git ignora.
+# MARIO KART 8 DELUXE, an NX2Jaguar project. All keys: docs/PROFILE.md.
+# Your own folders go into game.local.toml (see game.local.toml.example), which git ignores.
 #
-# EM DESENVOLVIMENTO: roda em um PS4 comum, em 1080p, com media de 54 FPS. O que depende do codigo do jogo esta vazio ou no valor mais
-# seguro. Nenhum endereco, build ID ou rotina do Super Mario Odyssey foi aproveitado: so valem para aquele jogo.
+# WORK IN PROGRESS: runs on a standard PS4 in 1080p at 54 FPS on average. What depends on the game's code is empty or at its
+# safest value.
 [game]
 id = "mk8d"
 name = "MARIO KART 8 DELUXE"
 short = "MK8D"
 about = "Switch version"
 program_id = "0100152000022000"
-engine = "nintendoware"      # suposicao: jogo da propria Nintendo; "nx2j doctor" avisa se o RomFS tiver esses arquivos
+engine = "nintendoware"      # where the shaders are found ahead of time
 
-[modules]                    # versao 4.0.1; o codigo traduzido so serve para estes modulos
+[modules]                    # version 4.0.1; the translated code fits these modules only
 main = "158c0c7399aabd7bf83795c2ef3484c7"
 subsdk0 = "d9de423efc1512328c3c05378c7cb03173facde3"
 sdk = "ba520906609c503227871a314a94fb5f6ccbe444"
 
 [lift]
-# Rotinas em assembly da criptografia do SDK (nndetailCryptoBignum...), que o tradutor nao acha sozinho.
+# Assembly routines of the SDK's cryptography (nndetailCryptoBignum...) that the lifter cannot find by itself.
 entries = { sdk = [0x4c30, 0x4cdc, 0x4d70, 0x4e40, 0x4f14, 0x5288] }
-jobs = 3                     # cada tarefa usa cerca de 1,3 GB de memoria
-# Padroes exatos: mais lentos, mas corretos. So mude depois que o jogo rodar, uma opcao por vez:
+jobs = 3                     # each job takes about 1.3 GB of memory
+# The defaults are exact: slower, but correct. These make the code faster and are still being tested:
 #   fpcr = "default", by_convention = true, nan = "any", fma = "double"
-# native = "native.c"        # rotinas nativas: escrever depois de medir quais funcoes pesam
+# native = "native.c"        # native routines: to be written for the hottest functions
 
-# Rostos de Mii: a funcao que entrega uma parte do rosto (0x8e4a54) responde "nao existe" tambem quando a parte nao tem
-# vertices, como nos arquivos de Mii vazios de runtime/fs.c; sem isto o jogo le um ponteiro nulo ao entrar no menu.
+# Mii faces: the function that hands out a part of a face (0x8e4a54) also answers "none" when the part has no vertices, as in
+# the empty Mii files of runtime/fs.c. Without this the game reads a null pointer when it enters the menu.
 [lift.words.main]
 "0x8e4b44" = [0x52879e09, 0x52876209]
 "0x8e4b48" = [0x8b090108, 0x8b090109]
@@ -40,20 +40,20 @@ jobs = 3                     # cada tarefa usa cerca de 1,3 GB de memoria
 
 [boot]
 mode = "auto"
-cores = "turns"              # como no console, um thread por nucleo de cada vez; "free" e mais rapido, tente depois
+cores = "turns"              # as on the console: one thread per core at a time
 
 [gfx]
-new_pipelines = "wait"       # imagem completa, com engasgos; depois experimente "objects"
+new_pipelines = "wait"       # complete pictures, with stutter; "objects" stutters less
 
-[menu]                       # menu rapido: L3 + R3 no controle do PS4
+[menu]                       # quick menu: L3 + R3 on the PS4 controller
 small = "MARIO KART 8"
 title = "DELUXE"
 
 [settings]
-fps_position = "top_right"   # em cima a esquerda ficam os itens da corrida e as opcoes dos menus
+fps_position = "top_right"   # the items of a race and the menus' options are at the top left
 
 [ps4]
 title_id = "MKDX15200"
 version = "00.02"
-data = "package"             # o jogo inteiro dentro do pacote; "beside": pacote pequeno, arquivos em /data/MKDX15200/game
-require = ["shader_pack"]    # depois do primeiro teste: ["shader_pack", "pipelines", "ahead", "driver_cache"]
+data = "package"             # the whole game in the package; "beside": a small package, files in /data/MKDX15200/game
+require = ["shader_pack"]    # "pipelines" and "driver_cache" too, once you have made them (docs/BUILDING.md, step 7)

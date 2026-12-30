@@ -1,84 +1,120 @@
-# Mario Kart 8 Deluxe no PS4 (em desenvolvimento)
+# Mario Kart 8 Deluxe on PS4
 
-Adaptação do [Super-Mario-Odyssey-PS4](https://github.com/iHaiDeeZ/Super-Mario-Odyssey-PS4), de ShiroKlein, para o
-**Mario Kart 8 Deluxe** (`0100152000022000`, versão **4.0.1**). O código ARM64 do jogo é traduzido para C no PC e
-compilado para o PS4; os gráficos NVN passam para Vulkan (Mesa RADV).
+An unofficial, work-in-progress port of **Mario Kart 8 Deluxe 4.0.1** that runs natively on a jailbroken PS4. It is not an
+emulator: your PC translates the game's code ahead of time, and the PS4 runs the result.
 
-**Porte para Mario Kart 8 Deluxe:** [Thiago](https://github.com/thiagobertoldo14-ux). **Projeto original e kit NX2Jaguar:** ShiroKlein.
+**Port:** Thiago. **Original project and NX2Jaguar toolkit:** [ShiroKlein's Super Mario Odyssey port](https://github.com/iHaiDeeZ/Super-Mario-Odyssey-PS4).
 
-> **Situação.** Roda em um PS4 comum (não Pro) com GoldHEN. Na primeira sessão registrada foram quase 30 minutos e 8
-> pistas sem travar, em 1080p. Não há aqui código, dados, shaders ou chaves do jogo, nem pacote pronto: cada um usa a
-> própria cópia e monta o seu.
+> **There is no game and no ready-made PKG here.** This is source code only. You need your own copy of the game, and you
+> build the package on your own PC. Please don't ask for or share PKG files, game files or keys.
 
-## Desempenho medido no PS4 (versão 00.02, 1080p)
+## Does it work?
 
-| | Valor |
+Yes, on a standard PS4 (not Pro). The first recorded session lasted almost 30 minutes over 8 tracks without a crash.
+
+| Works | Doesn't work yet |
 |---|---|
-| FPS médio / mediana | 54 / 57 |
-| Segundos com menos de 50 FPS | 17% |
-| Segundos com menos de 30 FPS | 3% (quase todos ao carregar) |
-| Lógica do jogo, por quadro, em corrida | cerca de 16 ms (é o limite atual) |
-| Placa de vídeo, por quadro, em corrida | cerca de 7 ms |
+| Title screen, menus, characters, karts and cups | Online play and local wireless |
+| Races, sound and the PS4 controller | Mii faces |
+| Preview videos in the menus | Smooth loading: up to 6 seconds of freeze when a track loads |
+| Quick menu (L3 + R3) and FPS counter | Stutter the first time an effect appears |
 
-| Funciona | Ainda não |
+**Not tested yet:** battle mode, split screen, the other tracks, PS4 Slim and PS4 Pro.
+
+### Performance (version 00.02, standard PS4, 1080p)
+
+| | |
 |---|---|
-| Título, menus, personagens, karts, taças e corridas | Paradas de até 6 segundos ao carregar uma pista |
-| Vídeos de prévia dos menus | Engasgos na primeira vez que um efeito aparece |
-| Menu rápido (L3 + R3) e contador de FPS | Rostos dos Miis: as peças são do firmware da Nintendo e não estão aqui |
-| Som e controle do PS4 | Online e rede local: respondem "desligado" |
-| | Batalha, multijogador e as demais pistas: não testados |
+| Average FPS | **54** |
+| Median FPS | **57** |
+| Time below 50 FPS | 17% |
+| Time below 30 FPS | 3%, mostly while loading |
 
-## O que mudou em relação ao projeto original
+The processor is the limit for now; the graphics chip has time to spare.
 
-| Parte | Mudança |
-|---|---|
-| `runtime/` | Conta, `mii:e`, dados de sistema dos Miis, `ldn:u`, amigos e SSL; vídeos com o outro construtor de `movie::Decoder` e VP8 |
-| `engines/nintendoware/` | Lê os formatos mais antigos deste jogo (BFRES 4 e 5, BFSHA 3, VFXB 0x15, `.sharcb` de quatro listas) |
-| `tests/` | Testes desses formatos e do novo construtor |
-| `games/mario-kart-8-deluxe/` | Novo: perfil do jogo, com a correção do travamento dos Miis em `[lift.words.main]` |
-| `nx2jaguar/`, `ps4/`, `docs/` | Só textos e comentários |
-| `games/mario-odyssey/` | Retirado: endereços e rotinas que só valem para o Odyssey |
+## What you need
 
-## Como montar
+- **A PS4** with GoldHEN
+- **Your own copy of the game**, already extracted (`exefs`, `romfs` and `control`), with update **4.0.1** applied. Other
+  versions don't work.
+- **A PC** with Windows (WSL) or Linux, 16 GB of memory and about 60 GB of free disk space
+- Some experience with the Linux command line
 
-1. Tenha a **sua** cópia do jogo já extraída, com a atualização 4.0.1 aplicada: `exefs`, `romfs` e `control`. O projeto não
-   faz isso nem fornece chaves.
-2. Prepare as ferramentas de [docs/BUILDING.md](docs/BUILDING.md) (WSL, ps4-kit, OpenOrbis, .NET).
-3. Copie `game.local.toml.example` para `game.local.toml` e ponha os seus caminhos.
-4. Rode, dentro de `games/mario-kart-8-deluxe`:
+This project does not extract games and does not provide keys.
+
+## How to build it
+
+**1. Install the tools.** Follow steps 1 and 2 of the [build guide](docs/BUILDING.md). This is the longest part, and you only
+do it once.
+
+**2. Tell it where your game is.** In `games/mario-kart-8-deluxe`, copy `game.local.toml.example` to `game.local.toml` and
+write your folders in it.
+
+**3. Check your setup.** Run this inside `games/mario-kart-8-deluxe`. It must end with `0 problems`:
 
 ```sh
 bash ../../nx2j doctor
+```
+
+**4. Translate the game.**
+
+```sh
 bash ../../nx2j lift
 bash ../../nx2j images
-bash ../../nx2j host --gfx             # para experimentar no Linux
-bash ../../nx2j library ps4
-bash ../../nx2j shaders translator
+bash ../../nx2j host --gfx
+```
+
+**5. Translate the shaders.**
+
+```sh
 bash ../../nx2j shaders engine index
 bash ../../nx2j shaders engine records
 bash ../../nx2j shaders misses
 bash ../../nx2j shaders pack
+```
+
+**6. Make the package.** It is about 12.7 GB. Packages this large need the corrected PkgTool; the
+[build guide](docs/BUILDING.md#9-package) shows how to make it.
+
+```sh
+bash ../../nx2j library ps4
 bash ../../nx2j package
 ```
 
-O padrão é um pacote único de cerca de 12,7 GB. Acima de 4 GB, o empacotador precisa do `scripts/build-pkgtool.sh` do ps4-kit.
-Com `data = "beside"` no `game.toml`, o pacote fica com cerca de 356 MB e os arquivos do jogo vão uma vez para
-`/data/MKDX15200/game`.
+The result is in `build/ps4/v00.02/`.
 
-## Comandos
+**7. Install it.** Copy the `.pkg` to an exFAT USB drive and install it with GoldHEN's **Package Installer**.
 
-No WSL, dentro de `games/mario-kart-8-deluxe`:
+Nobody has followed the whole guide on a fresh PC yet. If a step fails, please open an issue with the command and the full
+error message.
 
-```sh
-source ~/nx2j-env.sh
-bash ../../nx2j doctor
-```
+## Help by testing
 
-O guia completo, em inglês, está em [docs/BUILDING.md](docs/BUILDING.md), e todas as chaves do `game.toml` em
-[docs/PROFILE.md](docs/PROFILE.md).
+Open an **issue** and include:
 
-## Licença e créditos
+- your PS4 model and firmware version
+- the tracks and modes you tried, and the FPS you saw
+- what went wrong, and what you were doing
+- the file `/data/MKDX15200/live.log`, copied right after the problem
 
-Licença MIT, mantida do original: veja [LICENSE](LICENSE), [CREDITS.md](CREDITS.md) e
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Projeto de fã, sem ligação com a Nintendo ou a Sony. Use somente a sua
-própria cópia do jogo e não compartilhe a pasta `build/` nem o pacote: eles contêm partes do jogo.
+## What changed from the Odyssey port
+
+- **Game profile:** new settings for Mario Kart 8 Deluxe, with a fix for a crash caused by Miis.
+- **System services:** accounts, Mii data, friends and local network calls that this game makes.
+- **Videos:** VP8, and the way this game opens its videos.
+- **File formats:** the older shader and model formats this game uses.
+- **Removed:** everything that only applied to Super Mario Odyssey.
+
+## More
+
+- [Build guide](docs/BUILDING.md): every step in detail
+- [Profile reference](docs/PROFILE.md): all settings of `game.toml`
+- [Design](docs/DESIGN.md): how it works inside
+
+## License and credits
+
+MIT, as the original project: see [LICENSE](LICENSE), [CREDITS.md](CREDITS.md) and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+This is a fan project. It is not affiliated with or endorsed by Nintendo or Sony. Never share your `build/` folder or your
+package: both contain parts of the game.

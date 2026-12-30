@@ -2,7 +2,7 @@
 
 [← README](README.md)
 
-The Mario Kart 8 Deluxe port is by [Thiago](https://github.com/thiagobertoldo14-ux). It is adapted from [Super-Mario-Odyssey-PS4](https://github.com/iHaiDeeZ/Super-Mario-Odyssey-PS4). That port, and NX2Jaguar, the toolkit both are built with, are by **ShiroKlein** (MIT, [LICENSE](LICENSE)). They stand on the work below. The copyright notices and licence texts of the code in this repository are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The Mario Kart 8 Deluxe port is by Thiago. It is adapted from [Super-Mario-Odyssey-PS4](https://github.com/iHaiDeeZ/Super-Mario-Odyssey-PS4). That port, and NX2Jaguar, the toolkit both are built with, are by **ShiroKlein** (MIT, [LICENSE](LICENSE)). They stand on the work below. The copyright notices and licence texts of the code in this repository are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## The recompilation
 

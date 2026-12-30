@@ -1,5 +1,5 @@
-# Copie para game.local.toml e troque pelos caminhos da SUA copia do jogo, ja extraida com a atualizacao aplicada.
+# Copy this file to game.local.toml and write the folders of YOUR copy of the game here, extracted with the update applied.
 [paths]
-exefs = "/caminho/para/exefs"      # main, main.npdm, rtld, sdk, subsdk0...
-romfs = "/caminho/para/romfs"
-control = "/caminho/para/control"  # control.nacp e o icone
+exefs = "/path/to/exefs"        # main, main.npdm, rtld, sdk, subsdk0
+romfs = "/path/to/romfs"
+control = "/path/to/control"    # control.nacp and the icon
