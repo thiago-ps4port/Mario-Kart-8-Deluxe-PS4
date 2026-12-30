@@ -1,0 +1,7 @@
+# O que os arquivos do jogo nao dizem sobre seus shaders e pipelines (engines/nintendoware/README.md).
+#
+# Vazio de proposito: os passes do Odyssey descrevem o renderizador DELE e dariam pipelines errados aqui. Os shaders sao
+# encontrados mesmo assim. Preencha com o que "nx2j shaders engine list" e uma sessao gravada mostrarem:
+#   skin_option   opcao com o numero de ossos por vertice
+#   [[passes]]    alvos, blending e materiais de cada passe
+#   [[effects]]   alvos dos efeitos

@@ -1,0 +1,22 @@
+# Exceptions for no_game_names.py, one per line: <path pattern> | <text the match lies in> | <reason>
+
+# Published constants of hash functions and random number generators; they only look like shader keys.
+* | 0x9E3779B97F4A7C15 | 2^64 divided by the golden ratio (Fibonacci hashing, SplitMix64)
+* | 0xbf58476d1ce4e5b9 | SplitMix64
+* | 0x94d049bb133111eb | SplitMix64
+* | 0xff51afd7ed558ccd | MurmurHash3's finalizer
+* | 0xc4ceb9fe1a85ec53 | MurmurHash3's finalizer
+* | 0xcbf29ce484222325 | FNV-1a's start value
+runtime/diag/* | 0x84222325cbf29ce4 | FNV-1a's start value with its halves swapped, part of the capture format
+* | 0x2545F4914F6CDD1D | xorshift64*
+runtime/gfx/gfx_shader.c | 0x243f6a8885a308d3 | digits of pi
+runtime/gfx/gfx_shader.c | 0x13198a2e03707344 | digits of pi
+runtime/gfx/sha256.c | 0x0c0d0e0f08090a0b | a byte shuffle
+runtime/gfx/nvn_api_cmd.c | 0x4b4c42594f504f43 | the word COPYBLK as a guard value
+
+# Addresses that are the runtime's own or an example.
+runtime/rt.h | 0x70200ff000 | where a host function called by lifted code returns to
+runtime/dispatch.h | 0x7000001234 | an example in a comment
+
+# Notices.
+shaders/xlate/LICENSE | FF Resonance | the copyright line of that code

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# NX2Jaguar's command line (nx2jaguar/cli.py). From Windows: nx2j.cmd.
+here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}" exec python3 -P -m nx2jaguar "$@"

@@ -1,0 +1,64 @@
+#version 450
+// One render target of a captured pass, looked at on the GPU (vk_diag.inc dg_scan), so that the frame goes on.
+//   a float colour target   its pixels that hold NaN or Inf, inside and outside the area the pass's draws covered, and
+//                           the first NaN inside
+//   a depth target          the lowest and highest depth between 0 and 1, and the target at the size of its small picture
+// The bits are looked at, not isnan(): a compiler may take it that there is no NaN.
+// Built twice (build_spv.sh): VOLUME for 3D images.
+layout(local_size_x = 8, local_size_y = 8) in;
+#ifdef VOLUME
+layout(binding = 0) uniform sampler3D src;
+#else
+layout(binding = 0) uniform sampler2DArray src;
+#endif
+layout(std430, binding = 1) buffer Out {
+    uint nan_in, inf_in, nan_out, inf_out;
+    uint first;         // y << 16 | x of the first NaN inside
+    uint lo, hi;        // depth, as bits: they order as the floats do
+    uint pad;
+    float small[];
+} o;
+layout(push_constant) uniform P {
+    ivec4 area;         // x0, y0, x1, y1
+    ivec2 size, thumb;  // thumb.x 0: a colour target
+    int slice;          // of a 3D image
+} p;
+
+// Each invocation takes 8 x 8 texels and adds up what it finds: lavapipe spends microseconds on every atomic operation.
+void main() {
+    ivec2 from = ivec2(gl_GlobalInvocationID.xy) * 8, to = min(from + 8, p.size);
+    if (p.thumb.x > 0) {
+        float lo = 2.0, hi = -1.0;
+        for (int y = from.y; y < to.y; y++)
+            for (int x = from.x; x < to.x; x++) {
+                float d = texelFetch(src, ivec3(x, y, p.slice), 0).r;
+                if (d > 0.0 && d < 1.0) lo = min(lo, d), hi = max(hi, d);
+            }
+        if (hi > 0.0) {
+            atomicMin(o.lo, floatBitsToUint(lo));
+            atomicMax(o.hi, floatBitsToUint(hi));
+        }
+        // the pixels of the small picture that are taken from here
+        ivec2 a = (from * p.thumb + p.size - 1) / p.size, b = (to * p.thumb + p.size - 1) / p.size;
+        for (int y = a.y; y < b.y; y++)
+            for (int x = a.x; x < b.x; x++)
+                o.small[y * p.thumb.x + x] = texelFetch(src, ivec3(ivec2(x, y) * p.size / p.thumb, p.slice), 0).r;
+        return;
+    }
+    uvec4 n = uvec4(0);
+    uint first = ~0u;
+    for (int y = from.y; y < to.y; y++)
+        for (int x = from.x; x < to.x; x++) {
+            uvec4 b = floatBitsToUint(texelFetch(src, ivec3(x, y, p.slice), 0)) & 0x7fffffffu;
+            uvec2 bad = uvec2(any(greaterThan(b, uvec4(0x7f800000u))), any(equal(b, uvec4(0x7f800000u))));
+            bool inside = x >= p.area.x && x < p.area.z && y >= p.area.y && y < p.area.w;
+            n += inside ? uvec4(bad, 0, 0) : uvec4(0, 0, bad);
+            if (inside && bad.x != 0) first = min(first, uint(y) << 16 | uint(x));
+        }
+    if (n == uvec4(0)) return;
+    atomicAdd(o.nan_in, n.x);
+    atomicAdd(o.inf_in, n.y);
+    atomicAdd(o.nan_out, n.z);
+    atomicAdd(o.inf_out, n.w);
+    atomicMin(o.first, first);
+}

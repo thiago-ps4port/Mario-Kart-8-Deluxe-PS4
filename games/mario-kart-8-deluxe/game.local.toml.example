@@ -1,0 +1,5 @@
+# Copie para game.local.toml e troque pelos caminhos da SUA copia do jogo, ja extraida com a atualizacao aplicada.
+[paths]
+exefs = "/caminho/para/exefs"      # main, main.npdm, rtld, sdk, subsdk0...
+romfs = "/caminho/para/romfs"
+control = "/caminho/para/control"  # control.nacp e o icone

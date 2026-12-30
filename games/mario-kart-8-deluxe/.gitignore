@@ -1,0 +1,6 @@
+# Nothing of a game, and nothing made from one, belongs in a repository.
+/build/
+/exefs/
+/romfs/
+/control/
+game.local.toml

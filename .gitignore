@@ -1,0 +1,22 @@
+# Nothing of a game, and nothing made from one, belongs in this repository.
+build/
+game.local.toml
+/games/*/exefs/
+/games/*/romfs/
+/games/*/control/
+/games/*/icon0.png
+*.nsp
+*.xci
+*.nca
+*.nso
+*.pkg
+*.film
+*.ffz
+*.pack
+*.nxj
+*.nxa
+*.foz
+prod.keys
+title.keys
+__pycache__/
+*.pyc
