@@ -1,6 +1,6 @@
 # Building Mario Kart 8 Deluxe for PS4
 
-> Adapted from the Super Mario Odyssey port's guide. **No step here has been run with Mario Kart 8 Deluxe.** Times and sizes are the Odyssey port's, as a rough idea only.
+> Adapted from the Super Mario Odyssey port's guide. Version 00.02 of this port was built with these tools and runs on a PS4. Nobody has yet followed the whole guide on a fresh PC, and most times and sizes are still the Odyssey port's, as a rough idea only.
 
 This repository holds source code only. You bring your own copy of the game, and everything made from it stays on your PC and your console.
 
@@ -28,19 +28,19 @@ Run every command in WSL Ubuntu (or Linux) unless a step says otherwise. Steps m
 
 ### Game
 
-Mario Kart 8 Deluxe (`0100152000022000`): the ExeFS and RomFS as the console runs them **with the update applied**. Choose one version and stay with it: recompiled code fits one build only. Its build IDs aren't known here yet; `nx2j lift` names them, and they go into `[modules]` of `game.toml`.
+Mario Kart 8 Deluxe (`0100152000022000`): the ExeFS and RomFS as the console runs them **with the update applied**. It must be version **4.0.1**: recompiled code fits one build only, and `[modules]` of `game.toml` has the build IDs of that one.
 
 ### PC
 
 - 16 GB of memory. With less, lower `[lift] jobs` in `game.local.toml`: each job wants about 1.3 GB.
-- About 30 GB of free disk: 13 GB for `build`, and the package's size twice while it is made.
+- About 60 GB of free disk: the package is 12.7 GB, needs its size twice while it is made, and `build` holds the game's files once more.
 - WSL 2 with Ubuntu, or Linux. The project was built on Ubuntu 26.04.
 - clang, lld and llvm 21 (`clang-21`, `ld.lld-21` and the `llvm-*-21` tools), a host C compiler, `cmake`, `ninja`, `meson`, `readelf`, `rsync`, `git`, `curl`, `pkg-config`, `glslangValidator`, the zlib development files.
 - Python 3.11 or newer with `numpy`, `lz4` and `Pillow` (`python3-numpy`, `python3-lz4`, `python3-pil`).
 - The .NET 10 SDK, for the shader translator. Without one in Linux, WSL uses the one of Windows; this repository then has to lie on a Windows drive (`/mnt/c/...`).
 - The OpenOrbis toolchain from PacBrew at `/opt/pacbrew/ps4/openorbis`. Set `OPENORBIS` if it is elsewhere.
 - For the Linux build: a Vulkan 1.3 driver. Mesa's lavapipe works, at a few frames per second.
-- For movies in the Linux build only: a static FFmpeg with the H.264 decoder. `nx2jaguar/host.py` says how ours was configured; name its folder in `NX2J_FFMPEG`. Without it movies have no picture there. The PS4's build uses the FFmpeg of the OpenOrbis toolchain.
+- For movies in the Linux build only: a static FFmpeg with the H.264 and VP8 decoders. `nx2jaguar/host.py` says how ours was configured; name its folder in `NX2J_FFMPEG`. Without it movies have no picture there. The PS4's build uses the FFmpeg of the OpenOrbis toolchain.
 
 ### Console
 
@@ -122,7 +122,7 @@ It must end with `0 problems`. Read its notes too: each names something that may
 ../../nx2j images      # the modules as they lie in memory, and the RomFS index
 ```
 
-The first `lift` stops and prints the lines for `[modules]`: copy them into `game.toml` and run it again. It should then report no unsupported instruction.
+It should count 98,597 functions and report no unsupported instruction. If it stops at `[modules]`, your copy is not version 4.0.1.
 
 ## 5. Linux build
 
@@ -140,10 +140,12 @@ The console never translates shaders. All of them come out of the game's files:
 ../../nx2j shaders engine index       # reads the RomFS
 ../../nx2j shaders engine records     # what has to be translated
 ../../nx2j shaders misses             # translates it: the longest part
-../../nx2j shaders pack               # build/shaders/shaders.pack, about 290 MB
+../../nx2j shaders pack               # build/shaders/shaders.pack, about 305 MB
 ```
 
-## 7. Pipelines
+## 7. Pipelines (optional for now)
+
+The package can be made without this step: `game.toml` only requires the shader pack. `engine recipes` and `ahead` do not work for this game yet, because `nintendoware.toml` does not describe its passes; leave them out here and in step 11.
 
 A pipeline that is compiled in the middle of the game is a hitch. The game's files tell those of models and effects; for menus and the filters over the whole picture, one session has to show how they are drawn. So run the game once on the PC, through the title screen into the first level:
 
@@ -179,12 +181,20 @@ With this list the console reads files ahead in the order your sessions read the
 
 ## 9. Package
 
+The whole game is in the package, about 12.7 GB. The usual PkgTool stops at about 4 GB, so build the corrected one once:
+
+```sh
+bash ~/ps4-kit/scripts/build-pkgtool.sh
+```
+
+Then:
+
 ```sh
 ../../nx2j library ps4
 ../../nx2j package
 ```
 
-The first `nx2j package` also puts the RomFS together as a few large files and draws the PS4's buttons. The result is `build/ps4/v00.01/MK8D-gfx-v00.01.pkg`, title ID `MKDX15200`. (There is no `buttons.toml` yet, so the game shows the Switch's buttons.)
+The first `nx2j package` also puts the RomFS together as a few large files and draws the PS4's buttons. The result is `build/ps4/v00.02/MK8D-gfx-v00.02.pkg`, title ID `MKDX15200`. (There is no `buttons.toml` yet, so the game shows the Switch's buttons.)
 
 A check that needs no console is worth its minutes:
 
@@ -210,7 +220,7 @@ Saves, settings and logs are in `/data/MKDX15200/`. `live.log` there tells how a
 ../../nx2j shaders ahead
 ../../nx2j shaders driver-cache
 ../../nx2j order
-../../nx2j package --version 00.02
+../../nx2j package --version 00.03
 ```
 
 Install the new package over the old one. Without FTP, copy `/data/MKDX15200/shader-miss` to `build/shaders/misses`, and the `pipeline-*.history` files and `romfs_order.bin` beside it into the same folder.

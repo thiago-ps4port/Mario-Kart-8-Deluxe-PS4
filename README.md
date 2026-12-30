@@ -4,6 +4,8 @@ Adaptação do [Super-Mario-Odyssey-PS4](https://github.com/iHaiDeeZ/Super-Mario
 **Mario Kart 8 Deluxe** (`0100152000022000`, versão **4.0.1**). O código ARM64 do jogo é traduzido para C no PC e
 compilado para o PS4; os gráficos NVN passam para Vulkan (Mesa RADV).
 
+**Porte para Mario Kart 8 Deluxe:** [Thiago](https://github.com/thiagobertoldo14-ux). **Projeto original e kit NX2Jaguar:** ShiroKlein.
+
 > **Situação.** Roda em um PS4 comum (não Pro) com GoldHEN. Na primeira sessão registrada foram quase 30 minutos e 8
 > pistas sem travar, em 1080p. Não há aqui código, dados, shaders ou chaves do jogo, nem pacote pronto: cada um usa a
 > própria cópia e monta o seu.
