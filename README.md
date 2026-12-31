@@ -14,10 +14,10 @@ Yes, on a standard PS4 (not Pro). The current version is **00.08**.
 
 | Works | Doesn't work yet |
 |---|---|
-| Title screen, menus, characters, karts and cups | Online play and local wireless |
+| Title screen, menus, characters, karts and cups | Online play, and play between two consoles (wireless or LAN) |
 | Races, sound and the PS4 controller | Mii faces |
-| Split screen with 2 players | Some objects appear a moment late the first time you see them |
-| Split screen with 3 players (frame rate not measured yet) | |
+| **Local multiplayer: 2 players on one console (split screen)** | Some objects appear a moment late the first time you see them |
+| Local multiplayer with 3 players (frame rate not measured yet) | |
 | Booster Course Pass tracks, from your own copy | |
 | Saving replays at the end of a race | |
 | Preview videos in the menus | |
