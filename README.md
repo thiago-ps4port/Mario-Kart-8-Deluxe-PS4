@@ -16,11 +16,19 @@ Yes, on a standard PS4 (not Pro). Version **00.04** ran for 26 minutes without a
 |---|---|
 | Title screen, menus, characters, karts and cups | Online play and local wireless |
 | Races, sound and the PS4 controller | Mii faces |
-| Saving replays at the end of a race | Local multiplayer: the character screen ignores the controllers. A fix is being tested |
+| Saving replays at the end of a race | Local multiplayer (2 to 4 players): see the known issue below |
 | Preview videos in the menus | Some objects appear a moment late the first time you see them |
 | Quick menu (L3 + R3) and FPS counter | |
 
 **Not tested yet:** battle mode, the other tracks, PS4 Slim and PS4 Pro.
+
+### Known issue in 00.04: single player only
+
+Local multiplayer does not work in this version. The PS4 finds the second controller and the character screen opens, but the
+game then ignores the buttons of every controller. Close the game and start it again to get out.
+
+The cause is known: the port did not tell the game that the controller screen had closed, so the game kept the controllers
+locked. A fix works on PC with 2 and 3 players and is now being tested on a PS4. It is not in this repository yet.
 
 ### Performance (standard PS4, 1080p, one player)
 
