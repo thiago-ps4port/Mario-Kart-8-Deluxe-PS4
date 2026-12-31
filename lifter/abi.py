@@ -577,8 +577,12 @@ def never_return(graphs, plt):
             return dead
 
 
+FAR = 4096      # instructions between an ADRP and an ADD that uses it: compilers move the ADRPs of a long function to its start
+
+
 def taken(mod):
-    """Addresses in .text the program can call without naming them: exports, relocated words, ADR and ADRP + ADD results."""
+    """Addresses in .text the program can call without naming them: exports, relocated words, ADR and ADRP + ADD results.
+    One too many costs a store, one too few loses a result: an ADD counts with every ADRP of its register before it."""
     w, n, lo = mod.words, len(mod.words), mod.lo
     out = {mod.base + value for _, info, shndx, value, _ in mod.nso.syms if shndx}
     out |= {mod.base + add for _, _, _, add in mod.nso.relocs if add > 0}
@@ -587,17 +591,17 @@ def taken(mod):
         x = ((v >> 5) & 0x7FFFF) << 2 | ((v >> 29) & 3)
         return x - (1 << 21) if x >> 20 else x
 
-    page = {}
+    adds = np.flatnonzero((w & 0xFFC00000) == 0x91000000)
+    by_reg = {r: adds[(w[adds] >> 5 & 31) == r] for r in range(32)}
     for i in np.flatnonzero((w & 0x1F000000) == 0x10000000).tolist():
         v = int(w[i])
         if not v >> 31:
             out.add(lo + 4 * i + imm21(v))
             continue
         base, r = ((lo + 4 * i) & ~0xFFF) + (imm21(v) << 12), v & 31
-        for k in range(i + 1, min(i + 13, n)):
-            q = int(w[k])
-            if q & 0xFFC00000 == 0x91000000 and q >> 5 & 31 == r:
-                out.add(base + (q >> 10 & 0xFFF))
+        at = by_reg[r]
+        near = at[np.searchsorted(at, i, 'right'):np.searchsorted(at, min(i + FAR, n))]
+        out.update((base + (w[near] >> 10 & 0xFFF).astype(np.int64)).tolist())
     return {a for a in out if mod.lo <= a < mod.hi}
 
 
@@ -654,5 +658,6 @@ def solve(graphs, outside, held, plt, native=(), rounds=4):
             new[a] = ARGS | SCRATCH & ~(1 << LR)       # lifted with the whole Cpu in mind
         needs = new
         # results: a tail call hands on what the caller of the caller asks, so this goes down by one call a round
-        wants = {a: RESULTS if a in held or a in outside else asked.get(a, 0) for a in graphs}
+        # (who calls a function that no call names is not known: it hands back everything)
+        wants = {a: RESULTS if a in held or a in outside else asked.get(a, RESULTS) for a in graphs}
     return needs, wants

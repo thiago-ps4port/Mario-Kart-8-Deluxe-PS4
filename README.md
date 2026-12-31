@@ -10,27 +10,38 @@ emulator: your PC translates the game's code ahead of time, and the PS4 runs the
 
 ## Does it work?
 
-Yes, on a standard PS4 (not Pro). The first recorded session lasted almost 30 minutes over 8 tracks without a crash.
+Yes, on a standard PS4 (not Pro). Version **00.04** ran for 26 minutes without a crash: 5 tracks, with every replay saved.
 
 | Works | Doesn't work yet |
 |---|---|
 | Title screen, menus, characters, karts and cups | Online play and local wireless |
 | Races, sound and the PS4 controller | Mii faces |
-| Preview videos in the menus | Smooth loading: up to 6 seconds of freeze when a track loads |
-| Quick menu (L3 + R3) and FPS counter | Stutter the first time an effect appears |
+| Saving replays at the end of a race | Local multiplayer: the character screen ignores the controllers. A fix is being tested |
+| Preview videos in the menus | Some objects appear a moment late the first time you see them |
+| Quick menu (L3 + R3) and FPS counter | |
 
-**Not tested yet:** battle mode, split screen, the other tracks, PS4 Slim and PS4 Pro.
+**Not tested yet:** battle mode, the other tracks, PS4 Slim and PS4 Pro.
 
-### Performance (version 00.02, standard PS4, 1080p)
+### Performance (standard PS4, 1080p, one player)
 
-| | |
-|---|---|
-| Average FPS | **54** |
-| Median FPS | **57** |
-| Time below 50 FPS | 17% |
-| Time below 30 FPS | 3%, mostly while loading |
+| | 00.02 | 00.04 |
+|---|---|---|
+| Average FPS | 54 | **59** |
+| Median FPS | 57 | **60** |
+| Time below 50 FPS | 17% | **1%** |
+| Time below 30 FPS | 3% | **under 1%** |
+| Longest freeze | 6.1 s | **0.5 s** |
 
-The processor is the limit for now; the graphics chip has time to spare.
+The two sessions were not on the same tracks, so read this as a guide. The 00.04 package also had graphics pipelines recorded
+in earlier test runs. Your first build won't have them, so expect more stutter until you add them
+([build guide](docs/BUILDING.md), step 7).
+
+### What's new in 00.04
+
+- **Faster code.** The translated code is almost half the size (66 to 37 MiB) and takes less processor time.
+- **Shorter freezes.** The shaders are kept in memory (about 300 MiB), and a new object no longer stops the picture.
+- **Crash fixed.** With the faster code, the game closed when it saved a replay after a race. The lifter dropped the result of
+  functions that are only called through a pointer. This was never in a public version.
 
 ## What you need
 
@@ -81,7 +92,7 @@ bash ../../nx2j library ps4
 bash ../../nx2j package
 ```
 
-The result is in `build/ps4/v00.02/`.
+The result is in `build/ps4/v00.04/`.
 
 **7. Install it.** Copy the `.pkg` to an exFAT USB drive and install it with GoldHEN's **Package Installer**.
 
@@ -100,6 +111,7 @@ Open an **issue** and include:
 ## What changed from the Odyssey port
 
 - **Game profile:** new settings for Mario Kart 8 Deluxe, with a fix for a crash caused by Miis.
+- **Lifter:** functions that are only called through a pointer keep their results.
 - **System services:** accounts, Mii data, friends and local network calls that this game makes.
 - **Videos:** VP8, and the way this game opens its videos.
 - **File formats:** the older shader and model formats this game uses.

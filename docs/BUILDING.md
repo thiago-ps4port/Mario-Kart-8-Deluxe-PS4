@@ -1,6 +1,6 @@
 # Building Mario Kart 8 Deluxe for PS4
 
-> Adapted from the Super Mario Odyssey port's guide. Version 00.02 of this port was built with these tools and runs on a PS4. Nobody has yet followed the whole guide on a fresh PC, and most times and sizes are still the Odyssey port's, as a rough idea only.
+> Adapted from the Super Mario Odyssey port's guide. Version 00.04 of this port was built with these tools and runs on a PS4. Nobody has yet followed the whole guide on a fresh PC, and most times and sizes are still the Odyssey port's, as a rough idea only.
 
 This repository holds source code only. You bring your own copy of the game, and everything made from it stays on your PC and your console.
 
@@ -194,7 +194,7 @@ Then:
 ../../nx2j package
 ```
 
-The first `nx2j package` also puts the RomFS together as a few large files and draws the PS4's buttons. The result is `build/ps4/v00.02/MK8D-gfx-v00.02.pkg`, title ID `MKDX15200`. (There is no `buttons.toml` yet, so the game shows the Switch's buttons.)
+The first `nx2j package` also puts the RomFS together as a few large files and draws the PS4's buttons. The result is `build/ps4/v00.04/MK8D-gfx-v00.04.pkg`, title ID `MKDX15200`. (There is no `buttons.toml` yet, so the game shows the Switch's buttons.)
 
 A check that needs no console is worth its minutes:
 
@@ -220,7 +220,7 @@ Saves, settings and logs are in `/data/MKDX15200/`. `live.log` there tells how a
 ../../nx2j shaders ahead
 ../../nx2j shaders driver-cache
 ../../nx2j order
-../../nx2j package --version 00.03
+../../nx2j package --version 00.05
 ```
 
 Install the new package over the old one. Without FTP, copy `/data/MKDX15200/shader-miss` to `build/shaders/misses`, and the `pipeline-*.history` files and `romfs_order.bin` beside it into the same folder.
