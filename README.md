@@ -10,20 +10,21 @@ emulator: your PC translates the game's code ahead of time, and the PS4 runs the
 
 ## Does it work?
 
-Yes, on a standard PS4 (not Pro). The current version is **00.08**.
+Yes, on a standard PS4 and on a PS4 Pro. The current version is **00.08**.
 
 | Works | Doesn't work yet |
 |---|---|
 | Title screen, menus, characters, karts and cups | Online play, and play between two consoles (wireless or LAN) |
 | Races, sound and the PS4 controller | Mii faces |
 | **Local multiplayer: 2 players on one console (split screen)** | Some objects appear a moment late the first time you see them |
-| Local multiplayer with 3 players (frame rate not measured yet) | |
+| Local multiplayer with 3 players (frame rate on a standard PS4 not measured yet) | |
+| Local multiplayer with 4 players on a **PS4 Pro**: 1080p with no frame drops noticed | |
 | Booster Course Pass tracks, from your own copy | |
 | Saving replays at the end of a race | |
 | Preview videos in the menus | |
 | PS4 button icons, quick menu (L3 + R3) and FPS counter | |
 
-**Not tested yet:** 4 players, battle mode, all the tracks, PS4 Slim and PS4 Pro.
+**Not tested yet:** 4 players on a standard PS4, battle mode, all the tracks, and PS4 Slim.
 
 ### Performance (standard PS4, 1080p, one player, measured in 00.04)
 
