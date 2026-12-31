@@ -5,6 +5,9 @@
 
 #include "fs.c"
 #include "services_host.h"
+#include "npdm.h"
+
+RtNacp rt_nacp;   // (fs.c looks for add-on content by it: none here)
 
 static RtConfig g_cfg;
 unsigned rt_trace;

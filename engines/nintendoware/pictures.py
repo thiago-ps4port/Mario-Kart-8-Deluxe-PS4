@@ -9,8 +9,17 @@ name, and `name` a file or a texture in it:
   [[picture]]   files, name, draw            a texture drawn anew: draw = "pad" or a list of buttons. Also back: its
                                              colours from top to bottom, none: it shows what is behind it; colour of
                                              the buttons, press, room and middle (nx2jaguar/buttons/draw.py picture)
+  [[icon]]      files, icons                 textures of one button each that hold light and opacity (BC5, RG8) and are
+                                             tinted by the game: { "Texture" = "button" }; hollow = true: without a plate
+  [[signs]]     files, name, signs, radius   buttons that a texture shows small, as on the drawing of a controller:
+                                             { cross = [x, y] } puts that sign on a disc in the disc's own colour
+  [[keys]]      files, name, keys            key frames of an animation (BFLAN): [pane, what, frame, old, new], what: 0, 1
+                                             its place, 8, 9 its size. when = "cross" or "circle": only if that confirms
   [[words]]     files, name, labels, words   in these messages of a text file each word on the left becomes the right one
   [[text]]      files, name, texts           whole messages, { label = "text" }; <group.tag:hex> is one of the game's tags
+
+inside = "name.szs" in any of these: the file is in such a Yaz0 archive (or several, with *) within the archive.
+[[font]] outline = 5: the glyphs have a rim of so many pixels at half strength, as fonts for text with an outline do.
 
 BFFNT  "FFNT", u16 byte order, u16 start of the sections, at 16 u16 their number; each has a name and u32 bytes. TGLP: u8
        cell width and height, sheets, widest glyph, u32 bytes of a sheet, u16 base line, format, cells across and down,
@@ -18,10 +27,15 @@ BFFNT  "FFNT", u16 byte order, u16 start of the sections, at 16 u16 their number
        u16 first and last glyph, u32 next, then {s8 left, u8 width, u8 advance} each. CMAP: u32 first and last code, u16
        kind, u16 0, u32 next.
 BNTX   "BNTX", at 0x20 "NX  ", u32 textures, u64 where their addresses are. BRTI, the header of one: textures() below.
+BFLAN  "FLAN", u16 byte order, u16 start of the sections, at 16 u16 their number; pai1: u16 frames, u8 loops, u8, u16
+       textures, u16 entries, u32 where they are listed. Entry: name (28), u8 tags, u8 kind, u16, u32 each tag. Tag:
+       4 letters (FLPA: a pane's place, size), u8 curves, 3 bytes, u32 each curve. Curve: u8 index, u8 what, u8 kind (2: with
+       slopes), u8, u16 keys, u16, u32 where; a key {f32 frame, f32 value, f32 slope}.
 MSBT   "MsgStdBn", u16 byte order, at 14 u16 sections, from 0x20 on: {name, u32 bytes, 8 bytes}, 16-byte aligned. LBL1:
        hash table of {u32 labels, u32 where}, a label {u8 length, name, u32 text}. TXT2: u32 texts, u32 where each is.
 """
 import collections
+import fnmatch
 import re
 import struct
 
@@ -131,7 +145,7 @@ class Font:
         image, x0, y0 = get(self.b, self.sheet, layer, x, y, self.width, self.height)
         return layer, image, (x0, y0), image[y - y0:y - y0 + self.height, x - x0:x - x0 + self.width][::-1]
 
-    def draw(self, glyph, button):
+    def draw(self, glyph, button, outline=0):
         """The button in place of a glyph, as wide and as high as that is; WIDE ones as wide as the cell allows.
         Returns the cell before and after, None for a glyph that is empty"""
         layer, image, corner, cell = self.part(glyph)
@@ -150,7 +164,13 @@ class Font:
         if x + w > width:                                   # wider than the old one: the space around it stays
             struct.pack_into("<bBB", self.b, self.widths[glyph], left, x + w, min(255, advance + x + w - width))
         new = np.zeros_like(old)
-        new[y:y + h, x:x + w] = np.asarray(draw.mask(button, w, h))
+        if outline:
+            from PIL import Image
+            whole = Image.new("L", (w, h), 0)
+            whole.paste(draw.mask(button, w - 2 * outline, h - 2 * outline), (outline, outline))
+            new[y:y + h, x:x + w] = np.maximum(np.asarray(draw.bolder(whole, outline)) // 2, np.asarray(whole))
+        else:
+            new[y:y + h, x:x + w] = np.asarray(draw.mask(button, w, h))
         if ink:
             cell[:] = 255
         cell[:, :, ink] = new
@@ -219,10 +239,104 @@ def write(b, start, end, new, what):
     b[start:end] = new + bytes(end - start - len(new))
 
 
+# ---------------------------------------------------------------- textures of light and opacity
+def two(b, t, layer=0):
+    """The whole of such a texture"""
+    if t.format not in ("BC5", "RG8"):
+        raise Mistake(f"{t.name} is {t.format}: light and opacity are read from BC5 and RG8 only")
+    return get(b, t, layer, 0, 0, t.width, t.height)[0][:t.height, :t.width]
+
+
+def icon(b, t, button, hollow):
+    """The button in place of the one a texture shows, as wide and as high as that. (before, after) for a look"""
+    old = two(b, t)
+    rows, columns = (np.nonzero(old[:, :, 1].max(axis) > 160)[0] for axis in (1, 0))
+    if not len(rows):
+        raise Mistake(f"{t.name} is empty")
+    x, y, w, h = int(columns[0]), int(rows[0]), int(columns[-1] - columns[0]) + 1, int(rows[-1] - rows[0]) + 1
+    if button in WIDE:                                      # as wide as there is room
+        x, w = 1, t.width - 2
+        y, h = (0, t.height) if h < t.height // 2 else (y, h)
+    grow = 1                                                # (for the shadow)
+    x, y = max(0, x - grow), max(0, y - grow)
+    w, h = min(t.width - x, w + 2 * grow), min(t.height - y, h + 2 * grow)
+    new = np.zeros_like(old)
+    new[y:y + h, x:x + w, 0], new[y:y + h, x:x + w, 1] = (np.asarray(m) for m in draw.badge(button, w, h, hollow))
+    new[:, :, 3] = 255
+    for layer in range(t.layers):
+        put(b, t, layer, new)
+    look = lambda a: np.dstack([a[:, :, 0]] * 3 + [a[:, :, 1]])
+    return look(old), look(new)
+
+
+def signs_on(b, t, places, radius):
+    """Signs of face buttons over the letters of a controller's drawing"""
+    from PIL import Image, ImageDraw
+    old, k = two(b, t), draw.SS
+    light = Image.fromarray(old[:, :, 0].copy())
+    for name, (x, y) in places.items():
+        if name not in draw.SIGNS:
+            raise Mistake(f"signs: '{name}' is no face button")
+        half = radius + 1
+        colour = int(np.median(old[round(y - radius):round(y + radius), round(x - radius):round(x + radius), 0]))
+        disc = Image.new("L", (2 * half * k, 2 * half * k), 0)
+        ImageDraw.Draw(disc).ellipse((k, k, disc.width - k - 1, disc.height - k - 1), 255)
+        sign = draw.sign(name, int(2.6 * radius * k))
+        ink = Image.new("L", disc.size, 0)
+        ink.paste(sign, ((ink.width - sign.width) // 2, (ink.height - sign.height) // 2))
+        at = round(x - half), round(y - half)
+        for m, value in ((disc, colour), (ink, 255)):
+            light.paste(value, at, m.resize((2 * half, 2 * half), Image.BOX))
+    new = old.copy()
+    new[:, :, 0] = np.asarray(light)
+    for layer in range(t.layers):
+        put(b, t, layer, new, old=old if len(t.levels) == 1 else None)
+    look = lambda a: np.dstack([a[:, :, 0]] * 3 + [a[:, :, 1]])
+    return look(new),
+
+
+# ---------------------------------------------------------------- animations
+def curves(b, start):
+    """{(pane, what): [where each key is]} of the places and sizes in the BFLAN at b[start:]"""
+    at, out = start + U("<H", b, start + 6)[0], {}
+    for _ in range(U("<H", b, start + 16)[0]):
+        if b[at:at + 4] == b"pai1":
+            entries, table = U("<HI", b, at + 14)
+            for entry in U(f"<{entries}I", b, at + table):
+                e = at + entry
+                pane = bytes(b[e:e + 28]).split(b"\0")[0].decode()
+                for tag in U(f"<{b[e + 28]}I", b, e + 32):
+                    if b[e + tag:e + tag + 4] != b"FLPA":
+                        continue
+                    for curve in U(f"<{b[e + tag + 4]}I", b, e + tag + 8):
+                        c = e + tag + curve
+                        what, kind, count, keys = U("<xBBxH2xI", b, c)
+                        if kind == 2:
+                            out[pane, what] = [c + keys + 12 * i for i in range(count)]
+        at += U("<I", b, at + 4)[0]
+    return out
+
+
+def set_keys(b, start, keys):
+    found = curves(b, start)
+    for pane, what, frame, old, new in keys:
+        places = [p for p in found.get((pane, what), ()) if abs(U("<f", b, p)[0] - frame) < 0.01 and
+                  abs(U("<f", b, p + 4)[0] - old) < 0.01]
+        if not places:
+            raise Mistake(f"the animation has no key of {pane}, {what}, at {frame} with {old}")
+        for p in places:
+            struct.pack_into("<f", b, p + 4, new)
+
+
 # ---------------------------------------------------------------- the table
-KEYS = {"font": (("files", "name"), ("codes",)), "text": (("files", "name", "texts"), ()),     # needed, and possible
+KEYS = {"font": (("files", "name"), ("codes", "outline")), "text": (("files", "name", "texts"), ()),   # needed, possible
+        "icon": (("files", "icons"), ("hollow",)), "signs": (("files", "name", "signs"), ("radius",)),
+        "keys": (("files", "name", "keys"), ("when",)),
         "picture": (("files", "name", "draw"), ("back", "colour", "press", "room", "middle")),
         "words": (("files", "name", "labels", "words"), ())}
+
+
+SIGNS = {"confirm": "cross", "back": "circle"}, {"confirm": "circle", "back": "cross"}
 
 
 def colour(text):
@@ -239,15 +353,30 @@ def parts(b, start=0, end=None, name=""):
         yield from parts(b, start + a, start + z, inner)
 
 
+class Missing(Mistake):
+    """What an entry changes is not in this file"""
+
+
 def apply(b, kind, entry, signs, shown):
     """Makes one entry's change in a file's content; signs: what "confirm" and "back" are"""
+    if kind == "icon":
+        there = {t.name: t for _, a, z in parts(b) if b[a:a + 4] == b"BNTX" for t in textures(b, a)}
+        for name, button in entry["icons"].items():
+            button = signs.get(button, button)
+            if button not in draw.BUTTONS:
+                raise Mistake(f"icons: there is no button '{button}'")
+            if name in there:
+                shown.append((f"{name} {button}", icon(b, there[name], button, entry.get("hollow", False))))
+        if not entry["icons"].keys() & there.keys():
+            raise Missing("none of its icons is in it")
+        return
     name = entry["name"]
-    if kind == "picture":
+    if kind in ("picture", "signs"):
         found = [t for _, a, z in parts(b) if b[a:a + 4] == b"BNTX" for t in textures(b, a) if t.name == name]
     else:
         found = [a for n, a, z in parts(b) if n == name or not n]
     if not found:
-        raise Mistake(f"there is no {name} in it")
+        raise Missing(f"there is no {name} in it")
     if kind == "font":
         font = Font(b, found[0])
         codes = CODES | {int(code, 16): button for code, button in entry.get("codes", {}).items()}
@@ -257,10 +386,16 @@ def apply(b, kind, entry, signs, shown):
             if button and glyph not in done:
                 if button not in draw.BUTTONS:
                     raise Mistake(f"codes.{code:X}: there is no button '{button}'")
-                done[glyph] = font.draw(glyph, button)
+                done[glyph] = font.draw(glyph, button, entry.get("outline", 0))
                 shown.append((f"{code:X} {button}", done[glyph]))
         if not any(done.values()):
             raise Mistake(f"{name} has none of the buttons")
+    elif kind == "signs":
+        for t in found:
+            shown.append((name, signs_on(b, t, entry["signs"], entry.get("radius", 12))))
+    elif kind == "keys":
+        if entry.get("when", signs["confirm"]) == signs["confirm"]:
+            set_keys(b, found[0], entry["keys"])
     elif kind == "picture":
         for t in found:
             what = entry["draw"]
@@ -283,6 +418,44 @@ def apply(b, kind, entry, signs, shown):
                   label)
 
 
+def within(plain, entries, signs, shown, lib, used):
+    """The pieces of a SARC in which files of Yaz0 archives change. One that has become longer than it was moves behind
+    the others, so that these stay where they are; used: which entries have found something"""
+    b, tail, end = bytearray(plain), [], len(plain)
+    head, = U("<H", b, 4)
+    for i, (name, a, z) in enumerate(inside(plain)):
+        mine = [e for e in entries if fnmatch.fnmatchcase(name, e[1]["inside"])]
+        if not mine or plain[a:a + 4] != b"Yaz0":
+            continue
+        old, some = bytearray(yaz0(plain[a:z], lib)), False
+        new = bytearray(old)
+        for kind, entry in mine:
+            try:
+                apply(new, kind, entry, signs, shown)
+                some = used[id(entry)] = True
+            except Missing:
+                pass
+            except (Mistake, ValueError, struct.error) as e:
+                raise Mistake(f"{name}: {e}") from None
+        if not some or new == old:
+            continue
+        pieces = yaz0_change(plain[a:z], bytes(new), lib)
+        made = b"".join(plain[a + p[0]:a + sum(p)] if isinstance(p, tuple) else p for p in pieces)
+        if yaz0(made, lib) != new:
+            raise Mistake(f"{name} was not packed as it should be")
+        if len(made) <= z - a:
+            b[a:z] = made + bytes(z - a - len(made))
+            continue
+        gap = -end % 256
+        tail += [bytes(gap), *((a + p[0], p[1]) if isinstance(p, tuple) else p for p in pieces)]
+        end += gap
+        data, = U("<I", b, 12)
+        struct.pack_into("<II", b, head + U("<H", b, head + 4)[0] + 16 * i + 8, end - data, end - data + len(made))
+        end += len(made)
+    struct.pack_into("<I", b, 8, end if tail else U("<I", b, 8)[0])
+    return [*differences(plain, bytes(b)), *tail]
+
+
 def changes(project, table):
     """A Change for every file that the table names, two where the picture depends on the button that confirms"""
     root, work, lib = project.path("romfs"), collections.defaultdict(list), library(project.path("buttons").parent)
@@ -293,7 +466,7 @@ def changes(project, table):
             raise Mistake(f"there is no [[{kind}]]")
         for entry in entries:
             needed, possible = KEYS[kind]
-            if unknown := entry.keys() - {*needed, *possible}:
+            if unknown := entry.keys() - {*needed, *possible, "inside"}:
                 raise Mistake(f"[[{kind}]] has no {', '.join(sorted(unknown))}")
             if missing := [key for key in needed if key not in entry]:
                 raise Mistake(f"[[{kind}]] needs {', '.join(missing)}")
@@ -303,11 +476,28 @@ def changes(project, table):
                     raise Mistake(f"the RomFS has no {pattern}")
                 for file in files:
                     work[file].append((kind, entry))
-    for file, entries in sorted(work.items()):
+    used = {}
+    for file, all_ in sorted(work.items()):
         packed = file.read_bytes()
+        entries, deep = ([e for e in all_ if ("inside" in e[1]) == k] for k in (False, True))
+        if deep:
+            if entries or packed[:4] != b"SARC":
+                raise Mistake(f"{file.relative_to(root).as_posix()}: `inside` is for archives in a SARC that is not packed "
+                              "itself, and for all entries of the file or none")
+            made = []
+            for signs in SIGNS:
+                shown = []
+                try:
+                    made.append((within(packed, deep, signs, shown, lib, used), shown))
+                except Mistake as e:
+                    raise Mistake(f"{file.relative_to(root).as_posix()}: {e}") from None
+            same = made[0][0] == made[1][0]
+            for when, (pieces, shown) in enumerate(made[:1] if same else made, 0 if same else 1):
+                yield Change(file.relative_to(root).as_posix(), when, packed, pieces, shown)
+            continue
         plain = yaz0(packed, lib) if packed[:4] == b"Yaz0" else packed
         made = []
-        for signs in ({"confirm": "cross", "back": "circle"}, {"confirm": "circle", "back": "cross"}):
+        for signs in SIGNS:
             b, shown = bytearray(plain), []
             for kind, entry in entries:
                 try:
@@ -322,3 +512,7 @@ def changes(project, table):
             if packed is not plain and yaz0(change.new(), lib) != b:
                 raise Mistake(f"{change.path} was not packed as it should be")
             yield change
+    for kind, entries in table.items():
+        for entry in entries:
+            if "inside" in entry and id(entry) not in used:
+                raise Mistake(f"[[{kind}]]: none of {entry['files']} has {entry.get('name', 'its icons')} in {entry['inside']}")

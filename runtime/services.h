@@ -43,6 +43,7 @@ void am_unpop_user_channel(const IpcRequest *rq, IpcResponse *rs);          // 1
 void am_clear_user_channel(void);                                           // 121
 __attribute__((noreturn)) void am_execute_program(const IpcRequest *rq);    // 120
 int32_t am_previous_program(void);                                          // 123: its place in the title, -1: none
+void am_focus_back(void);     // the program is in front again: a library applet has closed
 void am_restart_read(void);   // at the start: what this program left for itself (am_execute_program)
 
 int hid_player(void);   // services_hid.c: the npad id of player 1's controller as the program sees it, -1: none

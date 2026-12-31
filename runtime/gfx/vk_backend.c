@@ -2487,12 +2487,110 @@ static void fg_pass_end(void) {
     rc_call(fg_record, &p, sizeof p);
 }
 
+// Block-compressed textures as render targets. A program that compresses on the GPU (the cube map that metal
+// reflects, say, each face and level once while a scene loads) renders into the texture through a view whose texel
+// is a whole block (RGBA32UI for BC3: a quarter of the size). Vulkan has no such attachment without extensions, so the
+// pass goes to an image of that format and its texels are copied into the texture's blocks when the pass ends.
+static uint32_t block_bytes(VkFormat f) {   // of a 4x4 block; 0: not such a format
+    if ((f >= VK_FORMAT_BC1_RGB_UNORM_BLOCK && f <= VK_FORMAT_BC1_RGBA_SRGB_BLOCK) || f == VK_FORMAT_BC4_UNORM_BLOCK ||
+        f == VK_FORMAT_BC4_SNORM_BLOCK) return 8;
+    return f >= VK_FORMAT_BC1_RGB_UNORM_BLOCK && f <= VK_FORMAT_BC7_SRGB_BLOCK ? 16 : 0;
+}
+static int block_view(VkFormat image, const view_t *w, int has, TexVkFormat *tf) {   // 1: *tf is what the pass renders
+    uint32_t n = block_bytes(image);
+    if (!n || !has || !w->set_format || !tex_vk_format(w->format, tf)) return 0;
+    int is16 = tf->vk >= VK_FORMAT_R32G32B32A32_UINT && tf->vk <= VK_FORMAT_R32G32B32A32_SFLOAT;
+    int is8 = (tf->vk >= VK_FORMAT_R16G16B16A16_UNORM && tf->vk <= VK_FORMAT_R16G16B16A16_SFLOAT) ||
+              (tf->vk >= VK_FORMAT_R32G32_UINT && tf->vk <= VK_FORMAT_R32G32_SFLOAT);
+    return (n == 16 ? is16 : is8) &&
+           (vk_format_props(tf->vk).optimalTilingFeatures & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT);
+}
+typedef struct { VTex *v; VTex *to; uint32_t level, layer; VkBuffer buf; uint64_t off; } BlockPass;
+static VTex g_block_img[32];   // one of each size and format (a cube map's levels: six or so), kept
+static int g_nblock_img;
+static BlockPass g_block[8];   // of the open pass
+static int g_nblock;
+
+static void block_copy(const BlockPass *b, int in) {   // in: the texture's blocks to the image, else back
+    VkBufferImageCopy img = {b->off, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {b->v->w, b->v->h, 1}};
+    VkBufferImageCopy tex = {b->off, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, b->level, b->layer, 1}, {0, 0, 0},
+                             {mip(b->to->w, b->level), mip(b->to->h, b->level), 1}};
+    const VkImageLayout l = VK_IMAGE_LAYOUT_GENERAL;
+    vkCmdCopyImageToBuffer(g_cb, in ? b->to->img : b->v->img, l, b->buf, 1, in ? &tex : &img);
+    barrier();
+    vkCmdCopyBufferToImage(g_cb, b->buf, in ? b->v->img : b->to->img, l, 1, in ? &img : &tex);
+    barrier();
+}
+
+// The image to render to in place of a level and layer of the block-compressed texture `to`; NULL when it cannot be.
+static VTex *block_target(VTex *to, const view_t *w, int has) {
+    TexVkFormat tf;
+    if (!to->img || to->type != VK_IMAGE_TYPE_2D || !block_view(to->tf.vk, w, has, &tf)) return NULL;
+    uint32_t level = w->set_levels ? w->base_level : 0, layer = w->set_layers ? w->min_layer : 0;
+    uint32_t n = w->set_layers && w->nlayers ? w->nlayers : 1;
+    if (n != 1 || level >= to->img_levels || layer >= (to->layers ? to->layers : 1) || g_nblock == 8) {
+        gfx_gap(GAP_VIEW, "blocks of a compressed texture as a target: level %u, layer %u, %u layers", level, layer, n);
+        return NULL;
+    }
+    uint32_t bw = (mip(to->w, level) + 3) / 4, bh = (mip(to->h, level) + 3) / 4;
+    VTex *v = NULL;
+    for (int i = 0; i < g_nblock_img && !v; i++) {
+        VTex *k = &g_block_img[i];
+        int used = k->tf.vk != tf.vk || k->w != bw || k->h != bh;
+        for (int j = 0; j < g_nblock; j++) used |= g_block[j].v == k;
+        if (!used) v = k;
+    }
+    if (!v) {
+        if (g_nblock_img == (int)(sizeof g_block_img / sizeof g_block_img[0])) {
+            gfx_gap(GAP_VIEW, "blocks of a compressed texture as a target: too many sizes (%ux%u)", bw, bh);
+            return NULL;
+        }
+        v = &g_block_img[g_nblock_img];
+        VkImageCreateInfo ici = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+        ici.imageType = VK_IMAGE_TYPE_2D;
+        ici.format = tf.vk;
+        ici.extent = (VkExtent3D){bw, bh, 1};
+        ici.mipLevels = ici.arrayLayers = 1;
+        ici.samples = VK_SAMPLE_COUNT_1_BIT;
+        ici.tiling = VK_IMAGE_TILING_OPTIMAL;
+        ici.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        if (vkCreateImage(g.dev, &ici, NULL, &v->img) != VK_SUCCESS) { v->img = VK_NULL_HANDLE; return NULL; }
+        VkMemoryRequirements mr;
+        vkGetImageMemoryRequirements(g.dev, v->img, &mr);
+        int mt = pick_memory(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        if (mt < 0) mt = pick_memory(mr.memoryTypeBits, 0);
+        if (imem_alloc(mr.size, mr.alignment, (uint32_t)mt, &v->mem, &v->blk, &v->moff) != VK_SUCCESS) {
+            vkDestroyImage(g.dev, v->img, NULL);
+            v->img = VK_NULL_HANDLE;
+            return NULL;
+        }
+        VKCHECK(vkBindImageMemory(g.dev, v->img, v->mem, v->moff));
+        v->w = bw, v->h = bh, v->d = v->levels = v->img_levels = v->layers = v->depth3d = 1;
+        v->tf = tf, v->fmt = v->desc.format = w->format, v->type = VK_IMAGE_TYPE_2D, v->aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+        v->target = NVN_TEXTURE_TARGET_2D, v->color_rt = 1;
+        g_nblock_img++;
+        VkImageMemoryBarrier ib = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, NULL, 0, VK_ACCESS_MEMORY_WRITE_BIT,
+                                   VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_QUEUE_FAMILY_IGNORED,
+                                   VK_QUEUE_FAMILY_IGNORED, v->img, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        vkCmdPipelineBarrier(g_cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0,
+                             NULL, 1, &ib);
+    }
+    BlockPass b = {v, to, level, layer, VK_NULL_HANDLE, 0};
+    stage((uint64_t)bw * bh * block_bytes(to->tf.vk), &b.buf, &b.off);
+    barrier();
+    block_copy(&b, 1);   // (what the pass does not draw stays)
+    g_block[g_nblock++] = b;
+    return v;
+}
+
 static void end_rendering(void) {
     if (!S.rendering) return;
     occ_close();
     vkCmdEndRendering(g_cb);
     S.rendering = 0;
     barrier();
+    for (int i = 0; i < g_nblock; i++) if (g_block[i].to) block_copy(&g_block[i], 0);
+    g_nblock = 0;
     if (dg_on) dg_pass_end();   // diag: pass GPU time, capture thumbnails
     pass_dump();
     if (framegen_capturing()) fg_pass_end(), D.valid = 0;   // frame generation hook (above); (its own state)
@@ -2501,6 +2599,7 @@ static void end_rendering(void) {
     g_pass_draws = 0;
     g_kick_ok = 1;
 }
+
 
 static void view_of(const view_t *v, int has, uint32_t *level, uint32_t *layer, uint32_t *nlayers) {
     *level = has && v->set_levels ? v->base_level : 0;
@@ -2531,12 +2630,27 @@ static int begin_rendering(void) {
     S.ncolor = n;
     S.layer_cap = 0;
     S.samples = 1;
+    g_nblock = 0;
     for (int i = 0; i < n; i++) {
         ca[i].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
         ca[i].imageView = VK_NULL_HANDLE;
         S.cfmt[i] = VK_FORMAT_UNDEFINED;
         VTex *v = S.rt.color[i] ? tex_get_dst(S.rt.color[i]) : NULL;
         S.ct[i] = v && v->color_rt ? v : NULL;
+        if (v && !S.ct[i] && (S.ct[i] = block_target(v, &S.rt.cview[i], S.rt.has_cview[i]))) {
+            v->gpu_written = 1, v->by_rt = 1, v->write_at = st.presents + 1;
+            v = S.ct[i];
+            ca[i].imageView = tex_view(v, 0, 0, 1, v->tf.vk);
+            ca[i].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+            ca[i].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+            ca[i].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+            S.cfmt[i] = v->tf.vk;
+            if (v->w < w) w = v->w;
+            if (v->h < h) h = v->h;
+            layers = 1;
+            any = 1;
+            continue;
+        }
         if (!S.ct[i]) continue;
         v->gpu_written = 1, v->by_rt = 1, v->write_at = st.presents + 1;
         rt_seen(v);
@@ -7892,6 +8006,7 @@ static void tex_remove(VTex **s) {
         *tex_slot(e->addr, &e->desc) = e;
     }
     for (int k = 0; k < 8; k++) if (S.ct[k] == dead) S.ct[k] = NULL;
+    for (int k = 0; k < g_nblock; k++) if (g_block[k].to == dead) g_block[k].to = NULL;
     if (S.dt == dead) S.dt = NULL, g_key_rev++;
     tex_destroy(dead);
 }
@@ -8693,6 +8808,13 @@ static void scan_draw(int prim, DrawWait d, const p_draw_idx *i) {   // i: of an
     int any = 0, anew = 1;   // anew: as targets_anew
     for (int i = 0; i < S.ncolor; i++) {
         const VTex *v = scan_target(S.rt.color[i], 0, &tf);
+        TexVkFormat own;
+        if (S.rt.color[i] && tf.vk == VK_FORMAT_UNDEFINED && tex_vk_format(S.rt.color[i]->d.format, &own) &&
+            block_view(own.vk, &S.rt.cview[i], S.rt.has_cview[i], &tf)) {   // (block_target; always waits)
+            S.cfmt[i] = tf.vk;
+            any = 1, anew = 0;
+            continue;
+        }
         if (tf.vk == VK_FORMAT_UNDEFINED) { S.cfmt[i] = tf.vk; continue; }
         view_format(S.rt.color[i], &S.rt.cview[i], S.rt.has_cview[i], &tf);
         S.cfmt[i] = tf.vk;

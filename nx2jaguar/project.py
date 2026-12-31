@@ -25,7 +25,7 @@ class ProjectError(Exception):
 DEFAULTS = {
     "game": {"id": "", "name": "", "short": "", "about": "Switch version", "program_id": "", "display_version": "",
              "engine": "none", "device_id": ""},
-    "paths": {"exefs": "exefs", "romfs": "romfs", "control": "control", "build": "build", "lifted": "", "images": "",
+    "paths": {"exefs": "exefs", "romfs": "romfs", "control": "control", "dlc": "dlc", "build": "build", "lifted": "", "images": "",
               "host_objects": "", "library_ps4": "", "library_host": "", "romfs_index": "", "romfs_order": "",
               "romfs_pack": "", "shader_pack": "", "pipelines": "", "ahead": "", "driver_cache": ""},
     "modules": None,          # free keys: module = build ID
@@ -261,7 +261,7 @@ class Project:
                 raise ProjectError(f"paths.build is {build}: {why}. Name a folder of its own for this project")
         need(not root.is_relative_to(build), "the project itself is in it")
         need(not TOOLKIT.is_relative_to(build), "NX2Jaguar itself is in it")
-        for key in "exefs", "romfs", "control":
+        for key in "exefs", "romfs", "control", "dlc":
             if self.cfg["paths"][key]:
                 given = self._at(self.cfg["paths"][key]).resolve()
                 need(not given.is_relative_to(build), f"paths.{key} is in it")
@@ -294,10 +294,10 @@ class Project:
 
     def path(self, key):
         """The absolute path for a key of [paths], of the build folder's table, or for an optional input (None when
-        it is absent): romfs, control, icon, boot_fixes, gfx_fixes, shader_fixes, native, intro (the toolkit's
+        it is absent): romfs, control, dlc, icon, boot_fixes, gfx_fixes, shader_fixes, native, intro (the toolkit's
         assets have some)."""
         paths = self.cfg["paths"]
-        optional = {"romfs": paths["romfs"], "control": paths["control"], "icon": self.cfg["ps4"]["icon"],
+        optional = {"romfs": paths["romfs"], "control": paths["control"], "dlc": paths["dlc"], "icon": self.cfg["ps4"]["icon"],
                     "boot_fixes": self.cfg["boot"]["fixes"], "gfx_fixes": self.cfg["gfx"]["fixes"],
                     "shader_fixes": self.cfg["shaders"]["fixes"],
                     "native": self.cfg["lift"]["native"], "intro": self.cfg["boot"]["intro"]}

@@ -81,6 +81,20 @@ def bffnt():
     return (head + body).ljust(image, b"\0") + bytes(texture)
 
 
+def bflan(pane, curves):
+    """An animation of one pane: {what: ((frame, value), ..)}"""
+    heads, keys = b"", b""
+    first = 8 + 4 * len(curves)
+    for what, points in curves.items():
+        here = first + 12 * len(curves)
+        heads += struct.pack("<BBBBHHI", 0, what, 2, 0, len(points), 0, here + len(keys) - first - len(heads) % 4096)
+        keys += b"".join(struct.pack("<3f", *p, 0) for p in points)
+    tag = b"FLPA" + struct.pack(f"<B3x{len(curves)}I", len(curves), *(first + 12 * i for i in range(len(curves)))) + heads + keys
+    entry = pane.encode().ljust(28, b"\0") + struct.pack("<BBHI", 1, 0, 0, 36) + tag
+    body = struct.pack("<HBBHHII", 10, 0, 0, 0, 1, 20, 24) + entry
+    return struct.pack("<4sHHIIHH", b"FLAN", 0xfeff, 0x14, 0x8000000, 0x14 + 8 + len(body), 1, 0) + section(b"pai1", body)
+
+
 def msbt(texts):
     label = b"".join(struct.pack("B", len(k)) + k.encode() + struct.pack("<I", i) for i, k in enumerate(texts))
     lbl = struct.pack("<III", 1, len(texts), 12) + label
@@ -289,6 +303,83 @@ class Pictures(unittest.TestCase):
         self.assertEqual(found["c"].rstrip(b"\0"), pictures.message("x<0.2:3200>").rstrip(b"\0"))
         with self.assertRaisesRegex(Mistake, "needs"):
             pictures.apply(b, "text", {"files": "", "name": "t.msbt", "texts": {"c": "longer than enough"}}, {}, [])
+
+    def two(self, name="Btn", w=40, h=40, levels=1):
+        """A texture of light and opacity with a filled disc on it, dark like a button's plate"""
+        b = bytearray(bntx(name, "BC5", 0x1e, w, h, levels=levels))
+        t, = pictures.textures(b, 0)
+        y, x = np.mgrid[:h, :w]
+        im = np.zeros((h, w, 4), np.uint8)
+        im[:, :, 0] = 40
+        im[(x - w / 2) ** 2 + (y - h / 2) ** 2 < (min(w, h) / 2 - 3) ** 2, 1] = 255
+        pictures.put(b, t, 0, im)
+        return b
+
+    def test_icon(self):
+        for hollow in (False, True):
+            b = self.two()
+            shown, table = [], {"files": "", "icons": {"Btn": "confirm", "Other": "L1"}, "hollow": hollow}
+            pictures.apply(b, "icon", table, {"confirm": "cross"}, shown)
+            self.assertEqual([name for name, _ in shown], ["Btn cross"])
+            t, = pictures.textures(b, 0)
+            new = pictures.two(b, t)
+            self.assertGreater(new[20, 20, 0], 200)         # the middle of the cross, light and covered
+            self.assertGreater(new[20, 20, 1], 200)
+            self.assertEqual(new[20, 9, 1] > 128, not hollow)       # its plate
+            self.assertLess(new[20, 9, 0], 60)
+        with self.assertRaises(pictures.Missing):
+            pictures.apply(b, "icon", {"files": "", "icons": {"Other": "L1"}}, {}, [])
+        with self.assertRaisesRegex(Mistake, "no button"):
+            pictures.apply(b, "icon", {"files": "", "icons": {"Btn": "ctrl"}}, {}, [])
+        with self.assertRaisesRegex(Mistake, "BC5"):
+            pictures.apply(bytearray(bntx("Btn", "BC7", 0x20, 40, 40)), "icon", {"icons": {"Btn": "L1"}}, {}, [])
+
+    def test_signs(self):
+        b = self.two("Pad", 96, 96)
+        old = pictures.two(b, pictures.textures(b, 0)[0])
+        entry = {"files": "", "name": "Pad", "signs": {"cross": [48, 48]}, "radius": 12}
+        pictures.apply(b, "signs", entry, {}, [])
+        new = pictures.two(b, pictures.textures(b, 0)[0])
+        self.assertGreater(new[48, 48, 0], 200)
+        self.assertLess(new[48, 40, 0], 60)
+        self.assertTrue((new[:, :, 1] == old[:, :, 1]).all())
+        self.assertTrue((new[:32] == old[:32]).all())       # nothing away from it changes
+
+    def test_keys(self):
+        b = bytearray(bflan("P_Dot", {0: ((8, 95.0), (9, 95.0)), 1: ((8, 34.0),)}))
+        entry = {"files": "", "name": "", "when": "cross", "keys": [["P_Dot", 0, 8, 95.0, 74.0]]}
+        pictures.apply(b, "keys", entry, {"confirm": "circle"}, [])
+        self.assertEqual(b, bflan("P_Dot", {0: ((8, 95.0), (9, 95.0)), 1: ((8, 34.0),)}))
+        pictures.apply(b, "keys", entry, {"confirm": "cross"}, [])
+        self.assertEqual(b, bflan("P_Dot", {0: ((8, 74.0), (9, 95.0)), 1: ((8, 34.0),)}))
+        with self.assertRaisesRegex(Mistake, "no key"):
+            pictures.apply(b, "keys", entry, {"confirm": "cross"}, [])
+
+    def test_outline(self):
+        b = bytearray(bffnt())
+        pictures.apply(b, "font", {"files": "", "name": "a", "outline": 3}, {"confirm": "cross", "back": "circle"}, [])
+        cell = pictures.Font(b, 0).part(0)[3][:, :, 0]
+        self.assertEqual(set(np.unique(cell[4:-4] // 100)), {0, 1, 2})      # nothing, the rim, the button
+
+    def test_within(self):
+        """Archives in an archive: what has room stays in its place, what has not moves behind the others"""
+        random.seed(3)
+        noise = bytes(random.randrange(256) for _ in range(3000))
+        inner = {"a.szs": szs(sarc({"x.bntx": bytes(self.two()), "n.bin": noise})), "b.szs": szs(sarc({"n.bin": noise}))}
+        old = sarc(inner)
+        with tempfile.TemporaryDirectory() as folder:
+            lib = files.library(folder)
+            used, entry = {}, {"files": "", "inside": "*", "icons": {"Btn": "L1"}}
+            pieces = pictures.within(old, [("icon", entry)], {}, [], lib, used)
+            self.assertEqual(used, {id(entry): True})
+            new = Change("", 0, old, buttons.tidy(pieces, old), []).new()
+            self.assertGreater(len(new), len(old))
+            self.assertEqual(struct.unpack_from("<I", new, 8)[0], len(new))
+            found = dict(files.sarc(new))
+            self.assertEqual(found["b.szs"], inner["b.szs"])
+            want = self.two()
+            pictures.apply(want, "icon", entry, {}, [])
+            self.assertEqual(dict(files.sarc(files.yaz0(found["a.szs"], lib))), {"x.bntx": bytes(want), "n.bin": noise})
 
 
 TABLE = """

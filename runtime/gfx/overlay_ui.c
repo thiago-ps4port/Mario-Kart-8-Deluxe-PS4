@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "menu_lang.h"
 #include "overlay_lato.h"
 #include "overlay_ui.h"
 #include "../profile.h"
@@ -329,7 +330,7 @@ static void draw_menu(const QmView *v, float W, float H, float dt) {
     Font sub = font(FONT_REGULAR, 12 * u, fade(C_DIM, a));
     sub.track = 1.2f * u;
     char st[64];
-    snprintf(st, sizeof st, "QUICK MENU  \xc2\xb7  PS4  \xc2\xb7  %s%s", v->version[0] >= '0' && v->version[0] <= '9' ? "v" : "",
+    snprintf(st, sizeof st, "%s  \xc2\xb7  PS4  \xc2\xb7  %s%s", menu_tr("QUICK MENU"), v->version[0] >= '0' && v->version[0] <= '9' ? "v" : "",
              v->version);
     text(&sub, tx + 2 * u, y + 66 * u, st);
     y += 92 * u;
@@ -451,7 +452,7 @@ static void draw_menu(const QmView *v, float W, float H, float dt) {
             box(kx - kr, mid - kr, 2 * kr, 2 * kr, kr, fade(on ? rgba(255, 255, 255, 255) : rgba(160, 176, 188, 255), a));
             Font sf = font(FONT_BLACK, 11.5f * u, fade(on ? (sel ? C_GOLD_HI : C_GOLD) : C_DIM, a));
             sf.track = 1 * u;
-            vx = sx - 10 * u - text_right(&sf, sx - 10 * u, mid + 4 * u, on ? "ON" : "OFF") - 14 * u;
+            vx = sx - 10 * u - text_right(&sf, sx - 10 * u, mid + 4 * u, menu_tr(on ? "ON" : "OFF")) - 14 * u;
             break;
         }
         case QM_ACTION: {
@@ -479,7 +480,7 @@ static void draw_menu(const QmView *v, float W, float H, float dt) {
     }
     if (v->nrows > visible) {   // where the list is
         char where[32];
-        snprintf(where, sizeof where, "%d\xe2\x80\x93%d of %d", U.first + 1, U.first + visible < v->nrows ? U.first + visible : v->nrows,
+        snprintf(where, sizeof where, menu_tr("%d\xe2\x80\x93%d of %d"), U.first + 1, U.first + visible < v->nrows ? U.first + visible : v->nrows,
                  v->nrows);
         Font wf = font(FONT_REGULAR, 11 * u, fade(C_FAINT, a));
         text_right(&wf, right, rows_top - 4 * u, where);
@@ -492,12 +493,13 @@ static void draw_menu(const QmView *v, float W, float H, float dt) {
     if (v->sel >= 0 && v->row[v->sel].restart) {
         Font tg = font(FONT_BLACK, 10.5f * u, fade(rgba(30, 20, 6, 255), a));
         tg.track = 1 * u;
-        float w = text_w(&tg, "NEXT START") + 14 * u, h = 17 * u;
+        float w = text_w(&tg, menu_tr("NEXT START")) + 14 * u, h = 17 * u;
         box(x0 + pad, y, w, h, 3 * u, fade(C_AMBER, a));
-        text(&tg, x0 + pad + 7 * u, y + 12.3f * u, "NEXT START");
+        text(&tg, x0 + pad + 7 * u, y + 12.3f * u, menu_tr("NEXT START"));
         Font nf = font(FONT_REGULAR, 12.5f * u, fade(C_AMBER, a));
         text(&nf, x0 + pad + w + 10 * u, y + 12.5f * u,
-             v->row[v->sel].pending ? "changed: applies when the game is started again" : "applies when the game is started again");
+             menu_tr(v->row[v->sel].pending ? "changed: applies when the game is started again"
+                                           : "applies when the game is started again"));
         y += h + 10 * u;
     }
     Font hf = font(FONT_REGULAR, 14 * u, fade(C_SOFT, a));
@@ -513,7 +515,7 @@ static void draw_menu(const QmView *v, float W, float H, float dt) {
     float hx = x0 + pad;
     Font hint_f = font(FONT_REGULAR, 13 * u, fade(C_DIM, a));
     const int kind = v->sel >= 0 ? v->row[v->sel].kind : -1;
-#define HINT(btn, label) (hx += button(btn, v->confirm_circle, hx + r, fy, r, a) + 6 * u, hx += text(&hint_f, hx, fy + 4.5f * u, label) + 18 * u)
+#define HINT(btn, label) (hx += button(btn, v->confirm_circle, hx + r, fy, r, a) + 6 * u, hx += text(&hint_f, hx, fy + 4.5f * u, menu_tr(label)) + 18 * u)
     if (v->sel >= 0) HINT(BTN_DPAD_V, "Move");
     if (kind == QM_CHOICE) HINT(BTN_DPAD_H, "Change");
     if (kind == QM_SWITCH) HINT(BTN_CONFIRM, "Switch");
@@ -522,7 +524,7 @@ static void draw_menu(const QmView *v, float W, float H, float dt) {
 #undef HINT
     hx += keycap("L1", hx, fy - 9 * u, 18 * u, a) + 4 * u;
     hx += keycap("R1", hx, fy - 9 * u, 18 * u, a) + 6 * u;
-    text(&hint_f, hx, fy + 4.5f * u, "Tab");
+    text(&hint_f, hx, fy + 4.5f * u, menu_tr("Tab"));
     Font cf = font(FONT_REGULAR, 11.5f * u, fade(C_FAINT, a));
     text_right(&cf, right, fy + 4 * u, v->combo);
 }
@@ -547,7 +549,7 @@ static void draw_counter(const OvCounter *T, float W, float H, float menu_slide)
     int nperf = 0;
     const float graph_h = 42 * u;
     if (T->mode == 2) {
-        snprintf(detail, sizeof detail, "%.1f\xe2\x80\x93%.1f ms over the last second", T->ms_min, T->ms_max);
+        snprintf(detail, sizeof detail, menu_tr("%.1f\xe2\x80\x93%.1f ms over the last second"), T->ms_min, T->ms_max);
         snprintf(perf, sizeof perf, "%s", T->perf ? T->perf : "");
         if (!strncmp(perf, "FPS", 3)) {   // its own FPS line: shown above already
             const char *nl = strchr(perf, '\n');
@@ -648,16 +650,16 @@ static void draw_players(const PlayersView *v, float W, float H) {
     rhombus(x + w / 2, y, 12 * u, 16 * u, fade(C_TEXT, a), fade(C_CYAN, a), G_DOWN, 0, 0);
 
     char title[48];
-    if (!missing) snprintf(title, sizeof title, "All controllers are connected");
-    else if (missing > 1) snprintf(title, sizeof title, "Connect %d controllers", missing);
-    else if (which == 1) snprintf(title, sizeof title, "Connect a second controller");
-    else snprintf(title, sizeof title, "Connect the controller of player %d", which + 1);
+    if (!missing) snprintf(title, sizeof title, "%s", menu_tr("All controllers are connected"));
+    else if (missing > 1) snprintf(title, sizeof title, menu_tr("Connect %d controllers"), missing);
+    else if (which == 1) snprintf(title, sizeof title, "%s", menu_tr("Connect a second controller"));
+    else snprintf(title, sizeof title, menu_tr("Connect the controller of player %d"), which + 1);
     Font tf = font(FONT_BLACK, 24 * u, fade(C_TEXT, a)), bf = font(FONT_REGULAR, 15.5f * u, fade(C_SOFT, a));
     tf.glow = 4 * u;
     tf.glow_color = fade(rgba(120, 200, 255, 130), a);
     text(&tf, x + (w - text_w(&tf, title)) / 2, y + 50 * u, title);
-    const char *how = missing ? "Press its PS button and choose a user. The game then goes on by itself."
-                              : "The game goes on.";
+    const char *how = menu_tr(missing ? "Press its PS button and choose a user. The game then goes on by itself."
+                                      : "The game goes on.");
     text(&bf, x + (w - text_w(&bf, how)) / 2, y + 80 * u, how);
 
     float ry = y + 104 * u;
@@ -668,12 +670,12 @@ static void draw_players(const PlayersView *v, float W, float H) {
         const float mid = ry + row_h / 2 - 3 * u;
         box(x + pad, ry, w - 2 * pad, row_h - 6 * u, 4 * u, fade(rgba(160, 210, 240, there ? 26 : 12), a));
         box(x + pad, ry, 2.4f * u, row_h - 6 * u, 0, fade(there ? C_GOOD : C_AMBER, a));
-        char name[16], buf[96];
-        snprintf(name, sizeof name, "Player %d", p + 1);
+        char name[24], buf[96];
+        snprintf(name, sizeof name, menu_tr("Player %d"), p + 1);
         pf.color = fade(there ? C_TEXT : C_SOFT, a);
         const float px = x + pad + 18 * u, wx = px + text(&pf, px, mid + 5.5f * u, name) + 14 * u;
         sf.color = fade(there ? C_GOOD : C_AMBER, a);
-        const char *state = there ? v->who[p][0] ? v->who[p] : "Connected" : "Not connected";
+        const char *state = there ? v->who[p][0] ? v->who[p] : menu_tr("Connected") : menu_tr("Not connected");
         const float sx = x + w - pad - 16 * u - text_right(&sf, x + w - pad - 16 * u, mid + 5 * u, state);
         if (v->ask.text[p][0] && !strchr(v->ask.text[p], '\n') && drawable(v->ask.text[p]))
             text(&wf, wx, mid + 5 * u, fit(&wf, v->ask.text[p], sx - 14 * u - wx, buf, sizeof buf));
@@ -681,9 +683,9 @@ static void draw_players(const PlayersView *v, float W, float H) {
     if (!missing) return;
     const float r = 8 * u;
     Font hf = font(FONT_REGULAR, 13.5f * u, fade(C_DIM, a));
-    const float hx = x + (w - (2 * r + 7 * u + text_w(&hf, "Cancel"))) / 2, hy = y + h - 34 * u;
+    const float hx = x + (w - (2 * r + 7 * u + text_w(&hf, menu_tr("Cancel")))) / 2, hy = y + h - 34 * u;
     button(BTN_BACK, v->confirm_circle, hx + r, hy, r, a);
-    text(&hf, hx + 2 * r + 7 * u, hy + 4.5f * u, "Cancel");
+    text(&hf, hx + 2 * r + 7 * u, hy + 4.5f * u, menu_tr("Cancel"));
 }
 
 static int hexval(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : 0; }

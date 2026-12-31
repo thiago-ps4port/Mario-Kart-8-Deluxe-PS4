@@ -83,6 +83,7 @@ enum {
     DS4_LEFT = 0x0080, DS4_L2 = 0x0100, DS4_R2 = 0x0200, DS4_L1 = 0x0400, DS4_R1 = 0x0800, DS4_TRIANGLE = 0x1000,
     DS4_CIRCLE = 0x2000, DS4_CROSS = 0x4000, DS4_SQUARE = 0x8000, DS4_TOUCHPAD = 0x100000,
 };
+#define SYSTEM_PARAM_LANG 1
 #define SYSTEM_PARAM_ENTER_BUTTON_ASSIGN 1000   // 0: Circle, 1: Cross
 #define PAD_TYPE_STANDARD 0
 
@@ -236,6 +237,15 @@ void host_input_who(int index, char *name, size_t n) {
 }
 
 // Which DS4 button confirms: the quick menu's hints (quickmenu.c) and the game's button pictures (buttons.c).
+int host_language(void) {   // (menu_lang.h) the system's numbers: 7 and 17 Portuguese, 3 and 20 Spanish
+    static int lang = -1;
+    if (lang < 0) {
+        int32_t v = 1;
+        if (sceSystemServiceParamGetInt(SYSTEM_PARAM_LANG, &v)) v = 1;
+        lang = v == 7 || v == 17 ? 1 : v == 3 || v == 20 ? 2 : 0;
+    }
+    return lang;
+}
 int host_input_confirm_is_circle(void) {
     pad_config_once();
     return g_cfg.circle_confirms;

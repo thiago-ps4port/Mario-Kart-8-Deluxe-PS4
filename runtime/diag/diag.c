@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "menu_lang.h"
 #include "diag.h"
 #include "../pad_shortcut.h"
 #include "../quickmenu.h"
@@ -160,7 +161,7 @@ static void note(int ok, int stays, const char *fmt, ...) {
     char b[48];
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(b, sizeof b, fmt, ap);
+    vsnprintf(b, sizeof b, menu_tr(fmt), ap);
     va_end(ap);
     quickmenu_note(b, ok, stays);
 }
@@ -187,8 +188,9 @@ void diag_capture_left(uint64_t bytes) {   // the writer's thread, while it writ
     uint64_t now = plat_now_ns();
     if (bytes && now - last < 250000000ull) return;
     last = now;
-    char b[64] = "nearly done";
-    if (bytes) snprintf(b, sizeof b, "%.0f MiB left", bytes / 1048576.0);
+    char b[64];
+    snprintf(b, sizeof b, "%s", menu_tr("nearly done"));
+    if (bytes) snprintf(b, sizeof b, menu_tr("%.0f MiB left"), bytes / 1048576.0);
     note(1, 1, "Saving capture %d \xc2\xb7 %s", g_capture_index, b);
     char s[96];
     snprintf(s, sizeof s, "Capture %d: saving, %s", g_capture_index, b);

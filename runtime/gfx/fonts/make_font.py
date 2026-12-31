@@ -27,7 +27,8 @@ SPREAD = 6       # distance range each side of the outline, atlas pixels
 SS = 4           # supersampling of the outline
 ATLAS_W = 1024
 EXTRA = [0x00B7, 0x2013, 0x2014, 0x2026, 0x00D7, 0x2022, 0x00B0]   # middle dot, en and em dash, ellipsis, times, bullet,
-# degree
+# degree; the letters of western Europe (runtime/menu_lang.c, users' names)
+EXTRA += [0x00A1, 0x00AA, 0x00BA, 0x00BF] + [c for c in range(0x00C0, 0x0100) if c not in (0x00D7, 0x00F7)]
 CODES = list(range(32, 127)) + EXTRA
 
 

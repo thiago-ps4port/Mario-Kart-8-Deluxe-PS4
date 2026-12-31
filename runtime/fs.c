@@ -1317,6 +1317,61 @@ static void storage_mii(IpcObject *o, const IpcRequest *rq, IpcResponse *rs) {
     }
 }
 
+// ---- add-on content: what the user's own copy has of it, as RomFS images (nx2jaguar/romfs.py: add_ons)
+static PlatFile *add_on_open(uint64_t id) {
+    const char *dir = rt_config()->dlc;
+    char path[1024];
+    if (!dir) return NULL;
+    snprintf(path, sizeof path, "%s/%016llx.romfs", dir, (unsigned long long)id);
+    return plat_exists(path) == 1 ? plat_open(path, 0) : NULL;
+}
+
+typedef struct { PlatFile *f; int64_t size; } AddOn;
+
+static void add_on_close(void *p) {
+    AddOn *a = p;
+    plat_close(a->f);
+    free(a);
+}
+
+static void storage_add_on(IpcObject *o, const IpcRequest *rq, IpcResponse *rs) {
+    AddOn *a = o->state;
+    switch (rq->cmd) {
+    case 0: {   // Read(s64 offset, s64 size, B buffer)
+        uint64_t off = ipc_u64(rq, 0), size = ipc_u64(rq, 8);
+        IpcBuffer b = ipc_out_buf(rq, 0);
+        if (size > b.size) size = b.size;
+        if (off > (uint64_t)a->size || size > (uint64_t)a->size - off) rs->result = FS_OUT_OF_RANGE;
+        else if (size && plat_pread(a->f, ipc_guest(b.addr, size), size, off) != (int64_t)size)
+            rt_fatal("fs: cannot read the add-on content");
+        return;
+    }
+    case 1: case 3: rs->result = FS_UNSUPPORTED; return;   // Write, SetSize: read-only
+    case 2: return;                                          // Flush
+    case 4: ipc_out_u64(rs, (uint64_t)a->size); return;     // GetSize
+    case 5: {                                                // OperateRange
+        uint8_t info[0x40] = {0};
+        ipc_out(rs, info, sizeof info);
+        return;
+    }
+    default: ipc_unimplemented(o, rq, rs);
+    }
+}
+
+// The indices of the add-on content that is there, at most max of them, in order; returns how many there are. (Looked for
+// by name: a folder of the PS4's package need not be listed.)
+int fs_add_ons(uint32_t *index, int max) {
+    int n = 0;
+    for (uint32_t i = 1; i < 256; i++) {
+        PlatFile *f = add_on_open(rt_nacp.add_on_base + i);
+        if (!f) continue;
+        plat_close(f);
+        if (n < max) index[n] = i;
+        n++;
+    }
+    return n;
+}
+
 // Temporary storage does not outlive the program that wrote it: the last session's is removed at the start.
 void fs_init(void) {
     plat_dir_list(rt_config()->save, drop_temporary, NULL);
@@ -1351,6 +1406,16 @@ static void fsp_srv(IpcObject *o, const IpcRequest *rq, IpcResponse *rs) {
     }
     case 202: {   // OpenDataStorageByDataId(u8 storage, u64 data ID)
         uint64_t id = ipc_u64(rq, 8);
+        PlatFile *f = add_on_open(id);
+        if (f) {
+            AddOn *a = calloc(1, sizeof *a);
+            if (!a) rt_fatal("fs: no memory for the add-on content");
+            a->f = f, a->size = plat_file_size(f);
+            rt_log("fs: OpenDataStorageByDataId %016llx: add-on content, %lld bytes", (unsigned long long)id,
+                   (long long)a->size);
+            ipc_out_object(rs, ipc_object_new("fs>IStorage(add-on)", storage_add_on, a, add_on_close));
+            return;
+        }
         rt_log("fs: OpenDataStorageByDataId %016llx: %s", (unsigned long long)id,
                id == SYSTEM_MII ? "files with nothing in them" : "not there");
         if (id != SYSTEM_MII) {

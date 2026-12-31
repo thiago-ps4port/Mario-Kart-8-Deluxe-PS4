@@ -15,6 +15,9 @@
 #include <time.h>
 #include "platform.h"
 #include "fs.c"
+#include "npdm.h"
+
+RtNacp rt_nacp;   // (fs.c looks for add-on content by it: none here)
 
 static RtConfig g_cfg;
 unsigned rt_trace;

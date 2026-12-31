@@ -98,6 +98,34 @@ def write_index(root, out):
     return files, end
 
 
+def write_image(root, out):
+    """Writes the RomFS image of a small folder as one file."""
+    pieces, end, _ = layout(root)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.name + ".tmp")
+    with tmp.open("wb") as f:
+        for off, _, what in pieces:
+            f.seek(off)
+            f.write(what.read_bytes() if isinstance(what, Path) else what)
+        f.truncate(end)
+    os.replace(tmp, out)
+
+
+def add_ons(folder, out):
+    """Writes the add-on content the user's copy has (paths.dlc: a folder <content ID>/romfs for each) as images, which
+    the runtime hands to the program (runtime/fs.c); returns {name: file}. The program checks them itself."""
+    made = {}
+    for item in sorted(folder.iterdir()) if folder else ():
+        root = item / "romfs"
+        if len(item.name) == 16 and all(c in "0123456789abcdefABCDEF" for c in item.name) and root.is_dir():
+            made[item.name.lower() + ".romfs"] = out / (item.name.lower() + ".romfs")
+            write_image(root, made[item.name.lower() + ".romfs"])
+    for old in out.glob("*.romfs") if out.is_dir() else ():       # (of content that is gone)
+        if old.name not in made:
+            old.unlink()
+    return made
+
+
 def differences(index, root):
     """What an index file and the folder (None: no RomFS) do not agree on, in words."""
     d, listed = index.read_bytes(), {}

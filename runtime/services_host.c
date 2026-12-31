@@ -26,6 +26,7 @@ WEAK void host_input_pad(int index, HostPad *out) {
 
 WEAK void host_input_who(int index, char *name, size_t n) { (void)index, snprintf(name, n, "%s", ""); }
 
+WEAK int host_language(void) { return 0; }   // (menu_lang.h: English)
 WEAK int host_input_confirm_is_circle(void) {   // (-1: Switch names; FF_PAD_LAYOUT as on the PS4, to look at both)
     const char *layout = plat_getenv("FF_PAD_LAYOUT");
     return !layout ? -1 : !strcmp(layout, "circle");

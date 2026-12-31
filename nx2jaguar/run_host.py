@@ -8,6 +8,7 @@ import os
 import subprocess
 
 from . import build, buttons, host, shaders
+from . import romfs as romfs_tool
 from .project import ProjectError
 
 HELP = "run the Linux executable"
@@ -49,6 +50,8 @@ def run(project, args):
         command += ["--romfs-root", romfs]
     if project.path("control"):
         command += ["--control", project.path("control")]
+    if romfs_tool.add_ons(project.path("dlc"), user / "dlc"):
+        command += ["--dlc", user / "dlc"]
     if args.seconds:
         command += ["--seconds", args.seconds]
     code = subprocess.run([str(c) for c in [*command, *args.options]], cwd=user, env=env).returncode

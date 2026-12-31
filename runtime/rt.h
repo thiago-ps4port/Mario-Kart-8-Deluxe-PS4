@@ -148,6 +148,7 @@ uint64_t kern_threads_created(void);
 // The RomFS (fs.c): the game's reads (their time as the game's threads see it), and the disk's.
 typedef struct { uint64_t reads, bytes, ns, disk, disk_bytes, disk_ns; } FsStats;
 void fs_romfs_stats(FsStats *s);
+int fs_add_ons(uint32_t *index, int max);                  // the add-on content that is there (fs.c)
 // Another content for a file of the RomFS, in pieces: `size` bytes in memory that stays, or of the old file from `from`
 typedef struct { const uint8_t *bytes; uint64_t from, size; } RomPiece;
 int fs_rom_replace(const char *path, uint64_t old, uint64_t sum, const RomPiece *pieces, uint32_t n, uint64_t size, int tied);
@@ -228,6 +229,7 @@ typedef struct {
     const char *control;    // directory of control.nacp; NULL: looked for beside and in the ExeFS (npdm.c)
     const char *romfs;      // RomFS index directory (romfs_index.bin); "" or no index there: the program has no RomFS
     const char *romfs_root; // the extracted RomFS tree the index points into
+    const char *dlc;        // directory of the add-on content, <content ID>.romfs for each; NULL or not there: none
     const char *save;       // save data directory
     double seconds;         // stop after this long (0: run until the game exits or a fatal error)
 } RtConfig;

@@ -164,7 +164,8 @@ name = "Buttons.bffnt"       # the file in the archive
 A, B, X, Y, L, R, ZL, ZR, plus, minus, HOME, capture, the four directions, the pressed sticks and the controllers are
 drawn anew, each as large as it was. A and B follow the console's setting for the button that confirms. The rest stays:
 sticks look alike, and SL, SR and the signs for a Joy-Con held sideways are never shown to the Pro Controller that the
-game sees. `[[picture]]`, `[[words]]` and `[[text]]` change textures and messages; the top of `pictures.py` has their keys.
+game sees. `[[picture]]`, `[[icon]]`, `[[signs]]`, `[[keys]]`, `[[words]]` and `[[text]]` change textures, animations and messages; the
+top of `pictures.py` has their keys. With `inside` they look into the packed archives of an archive.
 
 To find the font of a game, look for the `.bffnt` whose map has the code E0E0. Textures can be written as R8, RG8, RGBA8,
 BC1, BC3, BC4, BC5, BC7 and ASTC 4x4 and 5x4; fonts are read and written as R8, RG8, RGBA8, BC4 and BC5. Any other format

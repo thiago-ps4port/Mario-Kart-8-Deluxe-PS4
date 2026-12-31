@@ -124,6 +124,10 @@ static void am_push(uint32_t msg) {
     plat_mutex_unlock(&g_am_lock);
 }
 
+// FocusStateChanged once a library applet has closed: the program is in front again (GetCurrentFocusState says so). One
+// that ignores its controllers while the applet is open can wait for this message before it reads them again.
+void am_focus_back(void) { am_push(15); }
+
 static void am_common(IpcObject *o, const IpcRequest *rq, IpcResponse *rs) {
     switch (rq->cmd) {
     case 0: ipc_out_copy(rs, kern_event_readable(event_w(&ev_am_message, 0))); return;   // GetEventHandle
@@ -308,8 +312,18 @@ static void aoc_purchases(IpcObject *o, const IpcRequest *rq, IpcResponse *rs) {
 }
 static void aoc_service(IpcObject *o, const IpcRequest *rq, IpcResponse *rs) {
     switch (rq->cmd) {
-    case 0: case 2: ipc_out_u32(rs, 0); return;   // CountAddOnContent(ByApplicationId): none (recorded 0)
-    case 1: case 3: ipc_out_u32(rs, 0); return;   // ListAddOnContent: 0 entries (recorded)
+    case 0: case 2: ipc_out_u32(rs, (uint32_t)fs_add_ons(NULL, 0)); return;   // CountAddOnContent(ByApplicationId)
+    case 1: case 3: {                             // ListAddOnContent(ByApplicationId)(u32 first, u32 most; B u32 indices)
+        uint32_t index[256], first = ipc_u32(rq, 0), most = ipc_u32(rq, 4);
+        int n = fs_add_ons(index, 256);
+        if (n > 256) n = 256;
+        n = first < (uint32_t)n ? n - (int)first : 0;
+        if ((uint32_t)n > most) n = (int)most;
+        if (n) svc_out_buf(rq, 0, index + first, (uint64_t)n * 4);
+        rt_log("aoc: ListAddOnContent from %u: %d", first, n);
+        ipc_out_u32(rs, (uint32_t)n);
+        return;
+    }
     case 5: ipc_out_u64(rs, rt_nacp.add_on_base); return;   // GetAddOnContentBaseId
     case 7: return;                               // PrepareAddOnContent
     case 8: case 10: ipc_out_copy(rs, kern_event_readable(event_w(&ev_aoc, 0))); return;   // list changed event

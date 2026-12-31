@@ -1,0 +1,77 @@
+# PlayStation 4 buttons in place of the Switch's (nx2j buttons; the keys: engines/nintendoware/pictures.py)
+
+# In texts: "Press L R to start". This font has the codes of the Wii U's button font.
+[[font]]
+files = "UI/*/font.*"
+name = "turbo_messageFontOutline_50.bffnt"
+outline = 5
+[font.codes]
+E000 = "confirm"
+E001 = "back"
+E002 = "triangle"
+E003 = "square"
+E004 = "L1"
+E005 = "R1"
+E042 = "confirm"
+E043 = "back"
+E044 = "home"
+E045 = "options"
+E046 = "touchpad"
+E083 = "L1"
+E084 = "R1"
+E085 = "L2"
+E086 = "R2"
+E0A4 = "L1"
+E0A5 = "R1"
+
+# In the menus
+[[icon]]
+files = ["UI/cmn/common.sarc", "UI/cmn/menu.sarc", "UI/cmn/bgm_player.sarc"]
+inside = "*"
+[icon.icons]
+"NXBtnIconA_00^t" = "confirm"
+"NXBtnIconB_00^t" = "back"
+"NXBtnIconX_00^t" = "triangle"
+"NXBtnIconY_00^t" = "square"
+"NXBtnIconL_00^t" = "L1"
+"NXBtnIconR_00^t" = "R1"
+"NXBtnIconZL_00^t" = "L2"
+"NXBtnIconZR_00^t" = "R2"
+"NXBtnIconMP_00^t" = "options"
+"ControllerSupportIcon_00^t" = "controller"
+
+# The controller in the pause menu: its labels,
+[[icon]]
+files = "UI/cmn/race.sarc"
+inside = "rc_Pause_Sg_00.szs"
+hollow = true
+[icon.icons]
+"ExpBtnIconA_00^t" = "confirm"
+"ExpBtnIconX_00^t" = "triangle"
+"ExpBtnIconNXL_00^t" = "L1"
+"ExpBtnIconNXR_00^t" = "R1"
+"ExpBtnIconNXZL_00^t" = "L2"
+
+# the letters on its buttons,
+[[signs]]
+files = "UI/cmn/race.sarc"
+inside = "rc_Pause_Sg_00.szs"
+name = "NXFullConPict_00^t"
+radius = 13
+signs = { triangle = [351, 131], square = [318, 159.5], circle = [384, 159.5], cross = [351, 188.5] }
+
+# and "Accelerate", which points to the right button, where A is: to the lower one when Cross confirms.
+# (An animation without a name; its frame 8 is the Pro Controller. What 0, 1: x, y; 8: width.)
+[[keys]]
+files = "UI/cmn/race.sarc"
+inside = "rc_Pause_Sg_00.szs"
+name = "33d77e1d"
+when = "cross"
+keys = [
+    ["P_AccelPointer_00", 0, 8, 95.0, 74.0],
+    ["P_AccelPointer_00", 1, 8, 34.0, 14.5],
+    ["N_Accel_00", 1, 8, 36.0, 16.5],
+    ["N_Accel_00", 1, 9, 36.0, 16.5],
+    ["N_Accel_00", 1, 10, 36.0, 16.5],
+    ["W_AccelLine_00", 8, 8, 110.0, 131.0],
+]

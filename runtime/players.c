@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "intro.h"
+#include "menu_lang.h"
 #include "players.h"
 #include "rt.h"
 
@@ -169,8 +170,8 @@ void players_line(int player, char *out, size_t n) {
     plat_mutex_unlock(&g_lock);
     char who[24];
     host_input_who(seat, who, sizeof who);
-    const char *more = plays ? "" : " \xc2\xb7 waits for a game of two";
-    if (!there) snprintf(out, n, player ? "None \xc2\xb7 press a second controller's PS button" : "No controller");
-    else if (who[0]) snprintf(out, n, "%s's controller%s", who, more);
-    else snprintf(out, n, "Controller %d%s", seat + 1, more);
+    const char *more = plays ? "" : menu_tr(" \xc2\xb7 waits for a game of two");
+    if (!there) snprintf(out, n, "%s", menu_tr(player ? "None \xc2\xb7 press a second controller's PS button" : "No controller"));
+    else if (who[0]) snprintf(out, n, menu_tr("%s's controller%s"), who, more);
+    else snprintf(out, n, menu_tr("Controller %d%s"), seat + 1, more);
 }

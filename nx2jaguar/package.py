@@ -193,6 +193,10 @@ def program_files(project, made):
         say("no list of the order in which the program reads its files (nx2j order): the console learns it as it plays")
     if not root:
         say("no RomFS: the program gets an empty one")
+    add_ons = romfs.add_ons(project.path("dlc"), made.parent / "dlc-images")
+    files |= {"dlc/" + name: file for name, file in add_ons.items()}
+    if add_ons:
+        say(f"add-on content: {', '.join(name.removesuffix('.romfs') for name in add_ons)}")
     for to, file, without in (
             ("exefs/main.npdm", exefs / "main.npdm", "[boot] in game.toml gives the main thread"),
             ("exefs/control.nacp", control and control / "control.nacp", "version and save sizes are the defaults"),

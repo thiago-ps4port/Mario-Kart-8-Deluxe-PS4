@@ -2,6 +2,7 @@
 PROMPTFONT-LICENSE.txt beside this file).
 
   mask(name, w, h)               a button as fonts have them: 255 where it is, 0 around it and in its letter
+  badge(name, w, h, hollow)      (light, opacity): a button as a plate with a rim, for textures that the game tints itself
   picture(w, h, what, back, ..)  a drawing in place of a whole picture of the game
 """
 import functools
@@ -151,6 +152,48 @@ def mask(name, w, h):
     m = Mask(w, h)
     BUTTONS[name](m, name)
     return m.done()
+
+
+@functools.lru_cache(None)
+def badge(name, w, h, hollow=False):
+    """The button as large as w x h allow: a dark plate with a light rim and its sign or name in light (hollow: no plate).
+    Two masks: how light, and how much is covered; around it lies a faint shadow"""
+    plate, sign_ = Mask(w, h), Mask(w, h)
+    x, y, r = w / 2, h / 2, min(w, h) / 2 - 1
+    rim = max(1.6, r * 0.13)
+    if name in SIGNS:
+        plate.disc(x, y, r)
+        s = sign(name, int(1.95 * r * SS))
+        sign_.im.paste(s, ((sign_.im.width - s.width) // 2, (sign_.im.height - s.height) // 2))
+    elif name == "controller":
+        plate.im.paste(mask(name, w * SS, h * SS))
+    else:
+        long = name in ("options", "share", "touchpad")
+        across, down = (w - 2, min(h - 2, (w - 2) * 0.5)) if long else (w - 2, min(h - 2, w * 0.9))
+        if long:                                            # (a long word: more room for it)
+            rim = max(1.2, r * 0.07)
+        x0, y0 = x - across / 2, y - down / 2
+        plate.box(x0, y0, x0 + across, y0 + down, down * (0.32 if long else 0.14))
+        if not long:                                        # (the outer corner round, more so on the trigger)
+            round_ = down * (0.32 if name[1] == "1" else 0.5)
+            corner = Image.new("L", plate.im.size, 0)
+            ImageDraw.Draw(corner).rounded_rectangle(
+                [v * SS for v in (x0, y0, x0 + across, y0 + down)], round_ * SS, 255,
+                corners=(name[0] == "L", name[0] == "R", False, False))
+            plate.im = ImageChops.darker(plate.im, corner)
+        k = rim * (1.7 if long else 2.1)
+        above = down * 0.27 if name in ("options", "share") else k * 1.15
+        k = down * 0.17 if name in ("options", "share") else k
+        sign_.text(chr(0x2193) if name == "touchpad" else name.upper(), x0 + k, y0 + above, x0 + across - k,
+                   y0 + down - above, stretch=long and name != "touchpad")
+    inner = ImageChops.invert(bolder(ImageChops.invert(plate.im), rim * SS))
+    ink = ImageChops.lighter(ImageChops.subtract(plate.im, inner), sign_.im)
+    if name == "controller":
+        ink = plate.im
+    covered = ink if hollow else plate.im
+    shadow = bolder(covered, SS).filter(ImageFilter.GaussianBlur(SS * 0.8)).point(lambda v: v * 2 // 5)
+    size = (w, h)
+    return ink.resize(size, Image.BOX), ImageChops.lighter(covered, shadow).resize(size, Image.BOX)
 
 
 # ---------------------------------------------------------------- pictures in colour

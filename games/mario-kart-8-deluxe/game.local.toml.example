@@ -3,3 +3,4 @@
 exefs = "/path/to/exefs"        # main, main.npdm, rtld, sdk, subsdk0
 romfs = "/path/to/romfs"
 control = "/path/to/control"    # control.nacp and the icon
+# dlc = "/path/to/dlc"            # optional: the DLC you own, one folder <content ID>/romfs for each

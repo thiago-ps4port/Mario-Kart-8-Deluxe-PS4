@@ -122,7 +122,7 @@ static void channel_clear(Channel *c) {
 // ---------------------------------------------------------------- the applets
 typedef struct Applet {
     uint32_t id, mode, result;
-    int ended;
+    int ended, front;   // front: it was in front of the program, which is told when it has gone
     Channel in, out, interactive_out;
     uint32_t ev_state, ev_out, ev_interactive;
 } Applet;
@@ -186,6 +186,7 @@ static int run_controllers(Applet *a) {
     }
     rt_log("appletOE: the controller screen asks for %d to %d players%s, styles %#x", ask.least, ask.most,
            single ? ", one controller" : "", styles);
+    a->front = 1;
     const int players = players_ask(&ask, controllers_answer, a);
     if (players < 0) return 1;
     if (hid_player() < 0) return 0;   // (it takes nothing that player 1 can have, or NX2J_PAD=none)
@@ -248,6 +249,7 @@ static void applet_close(void *p) {
     if (a->ev_state) kern_handle_close(a->ev_state);
     if (a->ev_out) kern_handle_close(a->ev_out);
     if (a->ev_interactive) kern_handle_close(a->ev_interactive);
+    if (a->front) am_focus_back();   // (not when it ends: by now the program has taken the answer)
     free(a);
 }
 

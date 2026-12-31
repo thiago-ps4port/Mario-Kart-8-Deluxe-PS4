@@ -256,7 +256,7 @@ static void about_info(void) {
     if (f && plat_pread(f, h, sizeof h, 0) == (int64_t)sizeof h && !memcmp(h, "FFSPACK1", 8)) {
         uint32_t ns;
         memcpy(&ns, h + 16, 4);
-        snprintf(buf, sizeof buf, "%u in the pack \xc2\xb7 %.1f MiB", ns, plat_file_size(f) / 1048576.0);
+        snprintf(buf, sizeof buf, "%u \xc2\xb7 %.1f MiB", ns, plat_file_size(f) / 1048576.0);
         quickmenu_set_info(QM_INFO_SHADERS, buf);
     }
     if (f) plat_close(f);

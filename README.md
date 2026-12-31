@@ -10,27 +10,22 @@ emulator: your PC translates the game's code ahead of time, and the PS4 runs the
 
 ## Does it work?
 
-Yes, on a standard PS4 (not Pro). Version **00.04** ran for 26 minutes without a crash: 5 tracks, with every replay saved.
+Yes, on a standard PS4 (not Pro). The current version is **00.08**.
 
 | Works | Doesn't work yet |
 |---|---|
 | Title screen, menus, characters, karts and cups | Online play and local wireless |
 | Races, sound and the PS4 controller | Mii faces |
-| Saving replays at the end of a race | Local multiplayer (2 to 4 players): see the known issue below |
-| Preview videos in the menus | Some objects appear a moment late the first time you see them |
-| Quick menu (L3 + R3) and FPS counter | |
+| Split screen with 2 players | Some objects appear a moment late the first time you see them |
+| Split screen with 3 players (frame rate not measured yet) | |
+| Booster Course Pass tracks, from your own copy | |
+| Saving replays at the end of a race | |
+| Preview videos in the menus | |
+| PS4 button icons, quick menu (L3 + R3) and FPS counter | |
 
-**Not tested yet:** battle mode, the other tracks, PS4 Slim and PS4 Pro.
+**Not tested yet:** 4 players, battle mode, all the tracks, PS4 Slim and PS4 Pro.
 
-### Known issue in 00.04: single player only
-
-Local multiplayer does not work in this version. The PS4 finds the second controller and the character screen opens, but the
-game then ignores the buttons of every controller. Close the game and start it again to get out.
-
-The cause is known: the port did not tell the game that the controller screen had closed, so the game kept the controllers
-locked. A fix works on PC with 2 and 3 players and is now being tested on a PS4. It is not in this repository yet.
-
-### Performance (standard PS4, 1080p, one player)
+### Performance (standard PS4, 1080p, one player, measured in 00.04)
 
 | | 00.02 | 00.04 |
 |---|---|---|
@@ -44,12 +39,16 @@ The two sessions were not on the same tracks, so read this as a guide. The 00.04
 in earlier test runs. Your first build won't have them, so expect more stutter until you add them
 ([build guide](docs/BUILDING.md), step 7).
 
-### What's new in 00.04
+### What's new since 00.04
 
-- **Faster code.** The translated code is almost half the size (66 to 37 MiB) and takes less processor time.
-- **Shorter freezes.** The shaders are kept in memory (about 300 MiB), and a new object no longer stops the picture.
-- **Crash fixed.** With the faster code, the game closed when it saved a replay after a race. The lifter dropped the result of
-  functions that are only called through a pointer. This was never in a public version.
+- **Local multiplayer (00.05).** The controllers no longer stop answering at the character screen. The port did not tell the
+  game that the controller screen had closed.
+- **DLC (00.06).** The Booster Course Pass tracks work if you add the files of your own copy.
+- **Metal and trophies (00.07).** Reflections were missing, so the trophy of a cup looked black. The port now supports
+  drawing into compressed textures, which the game uses for them.
+- **Quick menu in three languages (00.07).** English, Portuguese and Spanish.
+- **PS4 buttons (00.08).** Menus and texts show the PS4's buttons, and "Accelerate" in the pause menu points to the Cross
+  button. "Button icons" in the quick menu brings the Switch's icons back.
 
 ## What you need
 
@@ -67,7 +66,7 @@ This project does not extract games and does not provide keys.
 do it once.
 
 **2. Tell it where your game is.** In `games/mario-kart-8-deluxe`, copy `game.local.toml.example` to `game.local.toml` and
-write your folders in it.
+write your folders in it. If you own the DLC, `dlc` is the folder for it.
 
 **3. Check your setup.** Run this inside `games/mario-kart-8-deluxe`. It must end with `0 problems`:
 
@@ -100,7 +99,7 @@ bash ../../nx2j library ps4
 bash ../../nx2j package
 ```
 
-The result is in `build/ps4/v00.04/`.
+The result is in `build/ps4/v00.08/`.
 
 **7. Install it.** Copy the `.pkg` to an exFAT USB drive and install it with GoldHEN's **Package Installer**.
 
@@ -123,6 +122,10 @@ Open an **issue** and include:
 - **System services:** accounts, Mii data, friends and local network calls that this game makes.
 - **Videos:** VP8, and the way this game opens its videos.
 - **File formats:** the older shader and model formats this game uses.
+- **DLC:** the add-on content service, and its files in the package.
+- **Graphics:** drawing into compressed textures.
+- **PS4 buttons:** icons inside packed archives, and the pause menu's controller.
+- **Quick menu:** English, Portuguese and Spanish.
 - **Removed:** everything that only applied to Super Mario Odyssey.
 
 ## More

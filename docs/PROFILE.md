@@ -33,6 +33,7 @@ What you give, and the folder everything made goes to:
 | `exefs` | `"exefs"` | The NSO modules and `main.npdm`, decrypted. |
 | `romfs` | `"romfs"` | The extracted RomFS. Empty or a missing folder: the program gets an empty one. |
 | `control` | `"control"` | `control.nacp` and the icon. Optional. |
+| `dlc` | `"dlc"` | The add-on content (DLC) of your own copy: a folder `<content ID>/romfs` for each. Optional: without it the program is told there is none. |
 | `build` | `"build"` | Everything NX2Jaguar makes, except the folder where `nx2j package` compiles the app: that is `~/ps4kit-build/build/nx2j/<id>-<variant>-<8 hex digits>` and may be deleted (step 7 of the guide). A folder of its own: two projects never share one, and nothing of yours lies in it. |
 
 Each of these names something that already exists and replaces the one in the build folder. Leave them empty unless you

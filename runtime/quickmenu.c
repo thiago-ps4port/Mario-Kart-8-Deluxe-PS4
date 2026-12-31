@@ -17,6 +17,7 @@
 
 #include "diag/diag.h"
 #include "pad_shortcut.h"
+#include "menu_lang.h"
 #include "players.h"
 #include "quickmenu.h"
 #include "rt.h"
@@ -141,6 +142,9 @@ static const Item ITEMS[] = {
      "frames."},
     {TAB_FRAMEGEN, "Status", NULL, T_INFO, NULL, NULL, NULL, 0, I_FRAMEGEN, NULL},
     // OVERLAY
+    {TAB_OVERLAY, "Language \xc2\xb7 Idioma", "menu_language", T_CHOICE, "auto", V("auto", "pt", "en", "es"),
+     V("Auto", "Portugu\xc3\xaas (Brasil)", "English", "Espa\xc3\xb1ol"), 0, 0,
+     "The language of this menu. Auto takes the console's."},
     {TAB_OVERLAY, "Frame counter", "fps_counter", T_CHOICE, "off", V("off", "fps", "detailed"), V("Off", "FPS", "Detailed"),
      0, 0, "Frames a second in a corner. Detailed adds the frame times, a graph of the last 120 frames and the GPU's "
      "work."},
@@ -412,7 +416,7 @@ static void change(const Item *it, int dir) {
 }
 
 static void set_status(const char *msg) {
-    snprintf(M.status, sizeof M.status, "%s", msg);
+    snprintf(M.status, sizeof M.status, "%s", menu_tr(msg));
     M.status_until = plat_now_ns() + 4000000000ull;
 }
 
@@ -437,7 +441,7 @@ static void close_menu(uint64_t now) {
     if (M.dirty) {
         settings_save();
         int ok = settings_saved_ok();
-        snprintf(M.toast, sizeof M.toast, ok ? "Settings saved" : "Could not save the settings");
+        snprintf(M.toast, sizeof M.toast, "%s", menu_tr(ok ? "Settings saved" : "Could not save the settings"));
         M.toast_ok = ok, M.toast_stays = 0;
         M.toast_t0 = now + SLIDE_OUT_NS;
         M.dirty = 0;
@@ -488,7 +492,7 @@ static void fire(int what) {
         return;
     } else if (what == A_PROFILE && diag_profile_start) {
         diag_profile_start(0);   // diag_profile_seconds long
-        snprintf(msg, sizeof msg, "Recording a CPU profile \xc2\xb7 %d s", settings_get_int("diag_profile_seconds", 10));
+        snprintf(msg, sizeof msg, menu_tr("Recording a CPU profile \xc2\xb7 %d s"), settings_get_int("diag_profile_seconds", 10));
     } else if (what == A_DUMP && diag_freeze_report_now) {
         diag_freeze_report_now();
         if (diag_status) diag_status(msg, sizeof msg);
@@ -650,41 +654,41 @@ static void info_text(const Item *it, char *out, size_t n) {
     switch (it->what) {
     case I_OUTPUT: snprintf(out, n, "1920 \xc3\x97 1080 \xc2\xb7 60 Hz"); break;
     case I_CPU:
-        if (!M.mhz) snprintf(out, n, "not measured");
+        if (!M.mhz) snprintf(out, n, "%s", menu_tr("not measured"));
         else snprintf(out, n, "%.2f GHz%s", M.mhz / 1000.0, M.mhz >= 2000 ? " \xc2\xb7 Boost Mode" : "");
         break;
     case I_FRAMEGEN:
         out[0] = 0;
         framegen_status(out, n);
-        if (!out[0]) snprintf(out, n, "%s", strcmp(settings_get("framegen", "off"), "off") ? "Waiting for frames" : "Off");
+        if (!out[0]) snprintf(out, n, "%s", strcmp(settings_get("framegen", "off"), "off") ? menu_tr("Waiting for frames") : menu_tr("Off"));
         break;
     case I_DIAG:
         out[0] = 0;
-        if (!diag_status) snprintf(out, n, "Not in this build");
+        if (!diag_status) snprintf(out, n, "%s", menu_tr("Not in this build"));
         else diag_status(out, n);
-        if (!out[0]) snprintf(out, n, "%s", diag_busy && diag_busy() ? "Working\xe2\x80\xa6" : "Ready");
+        if (!out[0]) snprintf(out, n, "%s", menu_tr(diag_busy && diag_busy() ? "Working\xe2\x80\xa6" : "Ready"));
         break;
 #if defined(FF_PS4)
     case I_BUILD: snprintf(out, n, "v%s \xc2\xb7 PS4", NX_VERSION); break;
 #else
     case I_BUILD: snprintf(out, n, "%s \xc2\xb7 Linux", NX_VERSION); break;
 #endif
-    case I_GAME: snprintf(out, n, "%s", NX_ABOUT); break;
+    case I_GAME: snprintf(out, n, "%s", menu_tr(NX_ABOUT)); break;
     case I_PRO:   // Neo mode: the app's own Pro mode (its package must ask for it); Boost Mode: the system setting
-        if (M.has_neo == 0) snprintf(out, n, "No \xc2\xb7 a base PS4");
+        if (M.has_neo == 0) snprintf(out, n, "%s", menu_tr("No \xc2\xb7 a base PS4"));
         else if (M.neo == 1) snprintf(out, n, "Neo mode%s", M.mhz >= 2000 ? " \xc2\xb7 2.13 GHz" : "");
         else if (M.mhz >= 2000) snprintf(out, n, "Boost Mode \xc2\xb7 2.13 GHz");
-        else if (M.has_neo == 1) snprintf(out, n, "Boost Mode off");
-        else snprintf(out, n, "Base mode \xc2\xb7 no Boost");
+        else if (M.has_neo == 1) snprintf(out, n, "%s", menu_tr("Boost Mode off"));
+        else snprintf(out, n, "%s", menu_tr("Base mode \xc2\xb7 no Boost"));
         break;
-    case I_GPU: snprintf(out, n, "%s", M.info[QM_INFO_GPU][0] ? M.info[QM_INFO_GPU] : "No graphics in this run"); break;
+    case I_GPU: snprintf(out, n, "%s", M.info[QM_INFO_GPU][0] ? M.info[QM_INFO_GPU] : menu_tr("No graphics in this run")); break;
     case I_RENDER: {
         const char *m = settings_get("render_mode", "handheld");
-        snprintf(out, n, "%s%s", !strcmp(m, "docked") ? "Docked \xc2\xb7 1080p" : "Handheld \xc2\xb7 720p",
-                 settings_changed_since_boot("render_mode", "handheld") ? " (next start)" : "");
+        snprintf(out, n, "%s%s", menu_tr(!strcmp(m, "docked") ? "Docked \xc2\xb7 1080p" : "Handheld \xc2\xb7 720p"),
+                 settings_changed_since_boot("render_mode", "handheld") ? menu_tr(" (next start)") : "");
         break;
     }
-    case I_SHADERS: snprintf(out, n, "%s", M.info[QM_INFO_SHADERS][0] ? M.info[QM_INFO_SHADERS] : "Translated as needed"); break;
+    case I_SHADERS: snprintf(out, n, "%s", M.info[QM_INFO_SHADERS][0] ? M.info[QM_INFO_SHADERS] : menu_tr("Translated as needed")); break;
     case I_SETTINGS: snprintf(out, n, "%s", settings_path()); break;
     case I_MENU: snprintf(out, n, "%s", M.combo_text); break;
     case I_PLAYER1: case I_PLAYER2: players_line(it->what - I_PLAYER1, out, n); break;
@@ -710,7 +714,7 @@ int quickmenu_view(QmView *o) {
     snprintf(o->combo, sizeof o->combo, "%s", M.combo_parsed ? M.combo_text : "L3 + R3");
     snprintf(o->version, sizeof o->version, "%s", NX_VERSION);
     o->tab = M.tab;
-    for (int t = 0; t < QM_TABS; t++) o->tab_name[t] = TAB_NAMES[t];
+    for (int t = 0; t < QM_TABS; t++) o->tab_name[t] = menu_tr(TAB_NAMES[t]);
     int sel = o->slide > 0.f ? tab_sel(M.tab) : -1;
     o->sel = -1;
     if (o->slide > 0.f) {
@@ -719,7 +723,7 @@ int quickmenu_view(QmView *o) {
             if (!in_tab(i, M.tab)) continue;
             int r = o->nrows++;
             if (i == sel) o->sel = r;
-            snprintf(o->row[r].label, sizeof o->row[r].label, "%s", it->label);
+            snprintf(o->row[r].label, sizeof o->row[r].label, "%s", menu_tr(it->label));
             o->row[r].kind = it->type == T_CHOICE || it->type == T_NUMBER ? QM_CHOICE
                              : it->type == T_SWITCH ? QM_SWITCH : it->type == T_ACTION ? QM_ACTION : QM_INFO;
             o->row[r].restart = (uint8_t)it->restart;
@@ -727,7 +731,7 @@ int quickmenu_view(QmView *o) {
                 const char *cur = settings_get(it->key, it->def);
                 int k = choice_index(it, cur);
                 if (k < 0) k = choice_index(it, it->def);
-                snprintf(o->row[r].value, sizeof o->row[r].value, "%s", k >= 0 ? it->names[k] : cur);
+                snprintf(o->row[r].value, sizeof o->row[r].value, "%s", k >= 0 ? menu_tr(it->names[k]) : cur);
                 o->row[r].nopt = (uint8_t)choice_count(it);
                 o->row[r].opt = (uint8_t)(k < 0 ? 0 : k);
             } else if (it->type == T_NUMBER) {   // no position marks; the diagnostics say what the number is
@@ -736,20 +740,20 @@ int quickmenu_view(QmView *o) {
                 int x = atoi(settings_get(it->key, it->def));
                 val[0] = 0;
                 if (x && diag_row_value) diag_row_value(it->key, val, vn);
-                if (!x) snprintf(val, vn, "Off");
+                if (!x) snprintf(val, vn, "%s", menu_tr("Off"));
                 else if (!val[0]) snprintf(val, vn, "%d", x);
             } else if (it->type == T_SWITCH) {
                 o->row[r].on = (uint8_t)switch_on(it);
-                snprintf(o->row[r].value, sizeof o->row[r].value, "%s", o->row[r].on ? "On" : "Off");
+                snprintf(o->row[r].value, sizeof o->row[r].value, "%s", menu_tr(o->row[r].on ? "On" : "Off"));
             } else if (it->type == T_ACTION) {
-                snprintf(o->row[r].value, sizeof o->row[r].value, "%s", it->def);
+                snprintf(o->row[r].value, sizeof o->row[r].value, "%s", menu_tr(it->def));
             } else {
                 info_text(it, o->row[r].value, sizeof o->row[r].value);
             }
             if (it->restart && it->key && settings_changed_since_boot(it->key, it->def)) o->row[r].pending = 1;
         }
         if (sel >= 0) {
-            if (ITEMS[sel].help) snprintf(o->help, sizeof o->help, "%s", ITEMS[sel].help);
+            if (ITEMS[sel].help) snprintf(o->help, sizeof o->help, "%s", menu_tr(ITEMS[sel].help));
         }
     }
     plat_mutex_unlock(&g_lock);

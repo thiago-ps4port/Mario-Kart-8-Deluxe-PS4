@@ -18,7 +18,7 @@ unsigned rt_trace;
 // syntax, whitespace separated), the environment from env.txt there (platform_ps4.c).
 static RtConfig g_cfg = {
     .images = NX_GAME_DIR "/images", .exefs = "/app0/exefs", .romfs = "/app0/romfs",
-    .romfs_root = NX_GAME_DIR "/romfs", .save = NX_USER_DIR "/save",
+    .romfs_root = NX_GAME_DIR "/romfs", .dlc = "/app0/dlc", .save = NX_USER_DIR "/save",
 };
 
 static int args_from_file(const char *path, char **argv, int max) {
@@ -183,6 +183,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--control")) g_cfg.control = v;
         else if (!strcmp(a, "--romfs")) g_cfg.romfs = v;
         else if (!strcmp(a, "--romfs-root")) g_cfg.romfs_root = v;
+        else if (!strcmp(a, "--dlc")) g_cfg.dlc = v;
         else if (!strcmp(a, "--save")) g_cfg.save = v;
         else if (!strcmp(a, "--seconds")) g_cfg.seconds = atof(v);
         else rt_fatal("unknown option %s", a);

@@ -6,6 +6,9 @@
 
 #include "players.h"
 #include "rt.h"
+#include "menu_lang.h"
+
+const char *menu_tr(const char *en) { return en; }
 
 #define DS4_CIRCLE 0x2000
 #define DS4_CROSS 0x4000
