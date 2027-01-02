@@ -8,4 +8,5 @@ int keep_read(uint8_t *out, uint64_t off, uint64_t n);   // 1: they were in memo
 // The memory, as fs.c's cache has it: the bytes; it goes as a whole (the bytes that are free now) and does not come back.
 uint64_t keep_bytes(void);
 int keep_coming(void);   // it is still being read
+int keep_hurry(int on);   // 1: somebody waits for all of it, it gives way to nobody; returns keep_coming()
 uint64_t keep_give(void);

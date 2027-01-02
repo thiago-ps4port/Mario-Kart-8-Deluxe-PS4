@@ -66,7 +66,11 @@ done
 # ---- compile and link
 GFX=OFF; [ "$VARIANT" = gfx ] && GFX=ON
 # (both Mesa folders named: an earlier configure of $B keeps the driver it was made with in its cache)
-ps4_cmake -S "$SRC/ps4" -B "$B/cmake" -G Ninja -DNX_GFX=$GFX -DNX_VERSION="$VERSION" \
+# A profile of the runtime (clang's -fprofile-instr-generate on the PC, llvm-profdata merge), when the project has one:
+# what a race runs all the time is laid out for it. A function that differs on the PS4 is built as without one.
+PROFILE=
+[ ! -f "$NX_BUILD/profile/runtime.profdata" ] || { PROFILE="$B/runtime.profdata"; put "$NX_BUILD/profile/runtime.profdata" "$PROFILE"; echo "runtime profile: yes"; }
+ps4_cmake -S "$SRC/ps4" -B "$B/cmake" -G Ninja -DNX_PROFILE="$PROFILE" -DNX_GFX=$GFX -DNX_VERSION="$VERSION" \
     -DPS4_MESA_BUILD="$PS4_MESA_BUILD" -DPS4_MESA_SRC="$MESA_SRC" > "$B/logs/configure.log" 2>&1 \
     || { tail -30 "$B/logs/configure.log"; exit 1; }
 ninja -C "$B/cmake" -j"$JOBS" > "$B/logs/build.log" 2>&1 \

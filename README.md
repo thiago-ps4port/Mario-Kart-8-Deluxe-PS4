@@ -10,7 +10,7 @@ emulator: your PC translates the game's code ahead of time, and the PS4 runs the
 
 ## Does it work?
 
-Yes, on a standard PS4 and on a PS4 Pro. The current version is **00.08**.
+Yes, on a standard PS4 and on a PS4 Pro. The current version is **00.09**.
 
 | Works | Doesn't work yet |
 |---|---|
@@ -23,24 +23,48 @@ Yes, on a standard PS4 and on a PS4 Pro. The current version is **00.08**.
 | Saving replays at the end of a race | |
 | Preview videos in the menus | |
 | PS4 button icons, quick menu (L3 + R3) and FPS counter | |
+| The game in Brazilian Portuguese, English or Spanish | |
 
-**Not tested yet:** 4 players on a standard PS4, battle mode, all the tracks, and PS4 Slim.
+**Not tested yet:** mods on a console (only on a PC so far), 4 players on a standard PS4, battle mode, all the tracks, and
+PS4 Slim.
 
-### Performance (standard PS4, 1080p, one player, measured in 00.04)
+### Performance (standard PS4, 1080p)
 
-| | 00.02 | 00.04 |
+| | 00.08, one player | 00.09, two players |
 |---|---|---|
-| Average FPS | 54 | **59** |
-| Median FPS | 57 | **60** |
-| Time below 50 FPS | 17% | **1%** |
-| Time below 30 FPS | 3% | **under 1%** |
-| Longest freeze | 6.1 s | **0.5 s** |
+| Length of the session | 51 min | 43 min |
+| Median FPS | 60 | 60 |
+| Stops longer than 0.1 s | 43, 28.7 s in all | **39, 15.5 s in all** |
+| Longest stop | **2.8 s** | 3.3 s |
+| First picture after the start | 70 s | **35 s** |
 
-The two sessions were not on the same tracks, so read this as a guide. The 00.04 package also had graphics pipelines recorded
-in earlier test runs. Your first build won't have them, so expect more stutter until you add them
-([build guide](docs/BUILDING.md), step 7).
+There is no two-player measurement of 00.08, and the tracks were not the same, so read this as a guide. Most of what is left
+happens when a track loads for the first time. With two players, the busiest scenes run at 49 to 55 FPS: the processor is the
+limit there.
 
-### What's new since 00.04
+These packages also had graphics pipelines recorded in earlier test runs. Your first build won't have them, so expect more
+stutter until you add them ([build guide](docs/BUILDING.md), step 11).
+
+### What's new in 00.09
+
+- **Faster start and fewer stops.** The port reads its list of pipelines faster, and the package can hold more of them.
+- **Game language.** Brazilian Portuguese, English or Spanish, in the quick menu. "Auto" takes the console's language.
+- **Missing letters fixed.** Some notices, such as the one for a new vehicle part, were shown with letters missing.
+- **Mods.** Files in `/data/MKDX15200/mods/` take the place of the game's, and the quick menu turns them on and off. Put them
+  as in the RomFS (`mods/Course/...`) or each mod in its own folder (`mods/<name>/romfs/...`). Code mods, new files and DLC
+  files are not supported.
+- **Notifications.** They can be hidden. On a PS4 Pro, a note says when Boost Mode is off.
+- **Game threads (experimental).** "All cores" lets the game use the processor more freely. It may crash.
+- **Rest mode.** A crash after the console came back from rest mode should be gone. Not confirmed on a console yet.
+
+### What's still missing
+
+- Online play, and play between two consoles
+- Mii faces
+- A steady 60 FPS in the busiest scenes with two or more players
+- Fewer stops the first time a track loads
+
+### What came between 00.04 and 00.08
 
 - **Local multiplayer (00.05).** The controllers no longer stop answering at the character screen. The port did not tell the
   game that the controller screen had closed.
@@ -100,7 +124,7 @@ bash ../../nx2j library ps4
 bash ../../nx2j package
 ```
 
-The result is in `build/ps4/v00.08/`.
+The result is in `build/ps4/v00.09/`.
 
 **7. Install it.** Copy the `.pkg` to an exFAT USB drive and install it with GoldHEN's **Package Installer**.
 
@@ -126,7 +150,8 @@ Open an **issue** and include:
 - **DLC:** the add-on content service, and its files in the package.
 - **Graphics:** drawing into compressed textures.
 - **PS4 buttons:** icons inside packed archives, and the pause menu's controller.
-- **Quick menu:** English, Portuguese and Spanish.
+- **Quick menu:** English, Portuguese and Spanish, the game's language, and notifications.
+- **Mods:** files of your own in place of the game's.
 - **Removed:** everything that only applied to Super Mario Odyssey.
 
 ## More

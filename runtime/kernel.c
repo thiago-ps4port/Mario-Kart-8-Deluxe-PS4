@@ -11,6 +11,7 @@
 
 #include "profile.h"
 #include "rt.h"
+#include "settings.h"
 #include "diag/diag.h"   // diag: thread registration, long waits, the thread report
 
 #define R_OK 0u
@@ -188,6 +189,7 @@ int kern_cores(void) {
     static int on = -1;
     if (on < 0) {
         const char *e = plat_getenv("FF_CORES");
+        if (!e || !*e) e = settings_get("game_cores", "");      // (the quick menu's; read once, at the start)
         on = e && *e ? !strcmp(e, "turns") : NX_CORES;
     }
     return on;

@@ -29,6 +29,12 @@ set_source_files_properties(${RT}/boot_fixes.c PROPERTIES INCLUDE_DIRECTORIES ${
 target_compile_definitions(nx_live PRIVATE FF_PS4=1 FF_FULL_LIBRARY=1 NX_VERSION="${NX_VERSION}")
 target_compile_options(nx_live PRIVATE $<$<COMPILE_LANGUAGE:C>:-O2 -g -fno-strict-aliasing -Wall -Wno-unused-function
     -Wno-unused-parameter -Wno-unused-variable -Wno-unused-but-set-variable -Wno-missing-braces -Wno-psabi>)
+if (NX_PROFILE)                      # (build.sh)
+    target_compile_options(nx_live PRIVATE $<$<COMPILE_LANGUAGE:C>:-fprofile-instr-use=${NX_PROFILE}
+        -Wno-profile-instr-out-of-date -Wno-profile-instr-unprofiled -Wno-backend-plugin>)
+    set_property(TARGET nx_live APPEND PROPERTY LINK_DEPENDS ${NX_PROFILE})
+    set_source_files_properties(${SOURCES} PROPERTIES OBJECT_DEPENDS ${NX_PROFILE})
+endif ()
 if (NX_GFX)
     target_include_directories(nx_live PRIVATE ${RT}/gfx ${RT}/gfx/third_party ${RT}/gfx/platform ${S}/game/gfx)
     target_compile_definitions(nx_live PRIVATE FF_GFX=1)

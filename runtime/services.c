@@ -8,11 +8,32 @@
 #include <time.h>
 
 #include "ff_cfg.h"
+#include "menu_lang.h"
 #include "services.h"
+#include "settings.h"
 
 #define AM_NO_MESSAGE RT_RESULT(128, 3)      // 0x680
 #define SET_BAD_LANGUAGE RT_RESULT(105, 625)
 const uint64_t rt_user_id[2] = {0x00000019c0de9500ull, 0};   // a made-up acc:u0 uid
+
+// The game's language (setting game_language: auto, en, pt or es; auto: the console's). A game keeps its texts by region:
+// Portuguese is Europe's (region 2), English and Spanish are those of the Americas (1).
+const SvcLanguage *svc_language(void) {
+    static const SvcLanguage known[] = {{"en", "en-US", 1}, {"pt", "pt", 2}, {"es", "es-419", 1}};
+    static const SvcLanguage *volatile now;
+    if (!now) {
+        const char *v = settings_get("game_language", "auto");
+        const SvcLanguage *l = NULL;
+        for (int i = 0; i < 3; i++) if (!strcmp(v, known[i].set)) l = &known[i];
+        if (!l) {
+            const int host = host_language();
+            l = &known[host == 1 || host == 2 ? host : 0];
+        }
+        rt_log("set: the game's language is %s, region %u (game_language=%s)", l->code, l->region, v);
+        now = l;
+    }
+    return now;
+}
 
 uint64_t svc_language_code(const char *name) {
     uint64_t code = 0;

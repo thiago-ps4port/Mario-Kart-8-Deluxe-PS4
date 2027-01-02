@@ -19,6 +19,7 @@
 #include "pad_shortcut.h"
 #include "menu_lang.h"
 #include "players.h"
+#include "profile.h"
 #include "quickmenu.h"
 #include "rt.h"
 #include "services.h"
@@ -93,6 +94,10 @@ static const Item ITEMS[] = {
     {TAB_PERF, "Replay thread", "gfx_async", T_SWITCH, "on", NULL, NULL, 1, 0,
      "Turns the game's graphics commands into GPU work on a thread of its own while the game prepares the next frame. "
      "Off if a scene flickers with it."},
+    {TAB_PERF, "Game threads", "game_cores", T_CHOICE, NX_CORES ? "turns" : "free", V("turns", "free"),
+     V("As on the console", "All cores \xc2\xb7 testing"), 1, 0,
+     "As on the console: the threads of one Switch core take turns. All cores lets them run at once: more speed with "
+     "several players, but a game that counts on the turns may crash."},
     {TAB_PERF, "Early GPU start", "gfx_early_submit", T_CHOICE, "1500", V("0", "1000", "1500", "3000"),
      V("Off", "Every 1 ms", "Every 1.5 ms", "Every 3 ms"), 1, 0,
      "Hands finished parts of a frame to the GPU while the rest is still being prepared, instead of all at the end. "
@@ -145,6 +150,15 @@ static const Item ITEMS[] = {
     {TAB_OVERLAY, "Language \xc2\xb7 Idioma", "menu_language", T_CHOICE, "auto", V("auto", "pt", "en", "es"),
      V("Auto", "Portugu\xc3\xaas (Brasil)", "English", "Espa\xc3\xb1ol"), 0, 0,
      "The language of this menu. Auto takes the console's."},
+    {TAB_OVERLAY, "Game language", "game_language", T_CHOICE, "auto", V("auto", "pt", "en", "es"),
+     V("Auto", "Portugu\xc3\xaas", "English", "Espa\xc3\xb1ol"), 1, 0,
+     "The language of the game itself, where it has it. Auto takes the console's."},
+    {TAB_OVERLAY, "Mods", "mods", T_SWITCH, "on", NULL, NULL, 1, 0,
+     "Files of your own in place of the game's, from the folder mods beside the save data. If one does no good, turn "
+     "this off or take it away."},
+    {TAB_OVERLAY, "Notifications", "notifications", T_SWITCH, "on", NULL, NULL, 0, 0,
+     "The short notes in the corner, such as the one about the PS4 Pro's Boost Mode. Off hides them all but those that "
+     "say that something went wrong."},
     {TAB_OVERLAY, "Frame counter", "fps_counter", T_CHOICE, "off", V("off", "fps", "detailed"), V("Off", "FPS", "Detailed"),
      0, 0, "Frames a second in a corner. Detailed adds the frame times, a graph of the last 120 frames and the GPU's "
      "work."},
@@ -252,7 +266,9 @@ static struct {
     // the note after closing, or quickmenu_note's
     char toast[48];
     int toast_ok, toast_stays;
-    uint64_t toast_t0;
+    int quiet;                 // the setting notifications=off: only what went wrong and what stays is shown
+    uint64_t toast_t0, toast_ns;    // since when, and how long (0: TOAST_NS)
+    uint64_t hint_at;          // when to look whether a PS4 Pro runs without Boost Mode; 1: done
     int probed;                // the CPU clock and the PS4 Pro state, measured at the first open
     unsigned mhz;
     int neo;                   // the app runs in the PS4 Pro's Neo mode: 1, 0, -1 unknown
@@ -263,6 +279,8 @@ static struct {
 #define SLIDE_IN_NS 200000000ull
 #define SLIDE_OUT_NS 140000000ull
 #define TOAST_NS 2200000000ull
+#define HINT_AT_NS 15000000000ull    // the note about Boost Mode: so long after the first look at the pad
+#define HINT_NS 8000000000ull
 #define TOAST_IN_NS 150000000ull
 
 // ---- the combo
@@ -442,7 +460,7 @@ static void close_menu(uint64_t now) {
         settings_save();
         int ok = settings_saved_ok();
         snprintf(M.toast, sizeof M.toast, "%s", menu_tr(ok ? "Settings saved" : "Could not save the settings"));
-        M.toast_ok = ok, M.toast_stays = 0;
+        M.toast_ok = ok, M.toast_stays = 0, M.toast_ns = 0;
         M.toast_t0 = now + SLIDE_OUT_NS;
         M.dirty = 0;
     }
@@ -507,7 +525,7 @@ static void fire(int what) {
     if (what == A_DUMP) set_status(msg);
     else {
         snprintf(M.toast, sizeof M.toast, "%s", msg);
-        M.toast_ok = 1, M.toast_stays = 0;
+        M.toast_ok = 1, M.toast_stays = 0, M.toast_ns = 0;
         M.toast_t0 = now;
     }
     plat_mutex_unlock(&g_lock);
@@ -521,7 +539,7 @@ void quickmenu_note(const char *text, int ok, int stays) {
     plat_mutex_lock(&g_lock);
     M.toast_t0 = M.toast_stays && M.toast_t0 ? now - TOAST_IN_NS : now;   // (one that is on the screen only changes)
     snprintf(M.toast, sizeof M.toast, "%s", text);
-    M.toast_ok = ok, M.toast_stays = stays;
+    M.toast_ok = ok, M.toast_stays = stays, M.toast_ns = 0;
     M.gen++;
     plat_mutex_unlock(&g_lock);
 }
@@ -560,6 +578,13 @@ static int pressed(uint64_t v, uint64_t bit, int k, uint64_t now) {
     return 0;
 }
 
+static void boost_hint(uint64_t now) {
+    if (M.has_neo != 1 || !M.mhz || M.mhz >= 2000 || M.toast_stays) return;
+    snprintf(M.toast, sizeof M.toast, "%s", menu_tr("PS4 Pro: turn on Boost Mode for more FPS"));
+    M.toast_ok = 1, M.toast_ns = HINT_NS, M.toast_t0 = now;
+    M.gen++;
+}
+
 int quickmenu_filter(HostPad *pad) {
     uint64_t now = plat_now_ns();
     uint64_t b = pad->buttons;
@@ -568,6 +593,7 @@ int quickmenu_filter(HostPad *pad) {
     if (!M.combo_parsed || sg != M.combo_gen) {
         M.combo = parse_combo(settings_get("menu_combo", "L3+R3"));
         pad_shortcut_set(PAD_SHORTCUT_MENU, M.combo);
+        M.quiet = !strcmp(settings_get("notifications", "on"), "off");
         M.combo_gen = sg;
         if (!M.combo_parsed) {
             for (int t = 0; t < QM_TABS; t++) M.sel[t] = -1;
@@ -593,7 +619,14 @@ int quickmenu_filter(HostPad *pad) {
     v |= b & PAD_MENU_TOGGLE;
     int toggle = (v & PAD_MENU_TOGGLE) && !(M.prev & PAD_MENU_TOGGLE);
     int hide = 0, act = 0;
+    if (!M.hint_at) M.hint_at = now + HINT_AT_NS;
     if (!M.open) {
+        if (M.hint_at > 1 && now >= M.hint_at) {
+            // a PS4 Pro runs the game as a PS4 does; Boost Mode is what makes it faster, and it is off on a new console
+            M.hint_at = 1;
+            probe();
+            boost_hint(now);
+        }
         if (toggle) {
             set_open(1, now);
             M.dirty = 0;
@@ -703,8 +736,9 @@ int quickmenu_view(QmView *o) {
     o->open = M.open;
     float s = slide_now(now);
     o->slide = s <= 0.f ? 0.f : 1.f - (1.f - s) * (1.f - s) * (1.f - s);   // ease out
-    if (M.toast_t0 && now >= M.toast_t0 && (M.toast_stays || now < M.toast_t0 + TOAST_NS)) {
-        double t = (double)(now - M.toast_t0) / 1e9, left = M.toast_stays ? 1 : (double)(M.toast_t0 + TOAST_NS - now) / 1e9;
+    const uint64_t length = M.toast_ns ? M.toast_ns : TOAST_NS;
+    if (M.toast_t0 && now >= M.toast_t0 && (!M.quiet || M.toast_stays || !M.toast_ok) && (M.toast_stays || now < M.toast_t0 + length)) {
+        double t = (double)(now - M.toast_t0) / 1e9, left = M.toast_stays ? 1 : (double)(M.toast_t0 + length - now) / 1e9;
         o->toast = (float)fmin(1.0, fmin(t * 1e9 / TOAST_IN_NS, left / 0.4));
         snprintf(o->toast_text, sizeof o->toast_text, "%s", M.toast);
         o->toast_ok = M.toast_ok;

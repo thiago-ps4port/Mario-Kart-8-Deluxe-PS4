@@ -11,6 +11,7 @@ TESTS = Path(__file__).resolve().parent
 RUNTIME = TESTS.parent / "runtime"
 PROFILE = """#define NX_VERSION "1"
 #define NX_ABOUT "Switch version"
+#define NX_CORES 1
 """
 
 
@@ -22,7 +23,8 @@ class Words(unittest.TestCase):
             subprocess.run([build.tool("clang"), "-std=gnu11", "-g", "-fsanitize=address,undefined", "-Wall", "-I", folder,
                             "-I", RUNTIME, TESTS / "menu_lang_test.c", "-lm", "-o", program], check=True)
             said = subprocess.run([program], capture_output=True, text=True, check=True).stdout
-        self.assertEqual(said.split("\n")[:-1], ["ok rows", "ok formats", "ok lengths", "ok choice"], said)
+        self.assertEqual(said.split("\n")[:-1], ["ok rows", "ok formats", "ok lengths", "ok Boost Mode", "ok notifications",
+                                                       "ok choice"], said)
 
 
 if __name__ == "__main__":

@@ -27,6 +27,24 @@ static const Words WORDS[] = {
     {"Working…", "Trabalhando…", "Trabajando…"},
     {"Not in this build", "Não há nesta versão", "No está en esta versión"},
     {"Language · Idioma", "Idioma · Language", "Idioma · Language"},
+    {"Mods", "Mods", "Mods"},
+    {"Notifications", "Notificações", "Notificaciones"},
+    {"The short notes in the corner, such as the one about the PS4 Pro's Boost Mode. Off hides them all but those that "
+     "say that something went wrong.",
+     "Os avisos curtos no canto, como o do Modo Boost do PS4 Pro. Desligado esconde todos, menos os que dizem que algo "
+     "deu errado.",
+     "Los avisos breves de la esquina, como el del modo Boost de PS4 Pro. Desactivado los oculta todos, menos los que "
+     "dicen que algo salió mal."},
+    {"Files of your own in place of the game's, from the folder mods beside the save data. If one does no good, turn "
+     "this off or take it away.",
+     "Arquivos seus no lugar dos do jogo, da pasta mods, ao lado dos dados salvos. Se um deles der problema, desligue "
+     "aqui ou retire o arquivo.",
+     "Archivos tuyos en lugar de los del juego, de la carpeta mods, junto a los datos guardados. Si alguno da "
+     "problemas, desactívalo aquí o quita el archivo."},
+    {"Game language", "Idioma do jogo", "Idioma del juego"},
+    {"The language of the game itself, where it has it. Auto takes the console's.",
+     "O idioma do próprio jogo, quando ele tem. Automático usa o do console.",
+     "El idioma del propio juego, si lo tiene. Automático usa el de la consola."},
     {"The language of this menu. Auto takes the console's.",
      "O idioma deste menu. Automático usa o do console.",
      "El idioma de este menú. Automático usa el de la consola."},
@@ -154,6 +172,17 @@ static const Words WORDS[] = {
      "medido em um console: compare o tempo de quadro com ele desligado.",
      "Los saltos indirectos del código buscan en una tabla pequeña las funciones usadas hace poco. Aún no "
      "se ha medido en una consola: compara el tiempo de fotograma con él desactivado."},
+    {"Game threads", "Tarefas do jogo", "Tareas del juego"},
+    {"As on the console", "Como no console", "Como en la consola"},
+    {"All cores \xc2\xb7 testing", "Todos os núcleos · teste", "Todos los núcleos · prueba"},
+    {"As on the console: the threads of one Switch core take turns. All cores lets them run at once: more speed with "
+     "several players, but a game that counts on the turns may crash.",
+     "Como no console: as tarefas de um núcleo do Switch se revezam. Todos os núcleos roda tudo ao mesmo tempo: mais "
+     "rápido com vários jogadores, mas o jogo pode fechar.",
+     "Como en la consola: las tareas de un núcleo de la Switch se turnan. Todos los núcleos las ejecuta a la vez: más "
+     "rápido con varios jugadores, pero puede cerrarse."},
+    {"PS4 Pro: turn on Boost Mode for more FPS", "PS4 Pro: ligue o Modo Boost para mais FPS",
+     "PS4 Pro: activa el modo Boost para más FPS"},
     {"CPU clock", "Velocidade da CPU", "Velocidad de la CPU"},
     {"The clock the cores run at, measured. A PS4 Pro in Boost Mode (Settings > System) runs them at 2.13 "
      "GHz instead of 1.6.",

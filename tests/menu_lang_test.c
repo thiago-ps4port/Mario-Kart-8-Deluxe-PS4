@@ -18,7 +18,8 @@ int host_input_confirm_is_circle(void) { return 0; }
 void pad_shortcut_set(int w, uint64_t b) { (void)w, (void)b; }
 void plat_mutex_lock(PlatMutex *m) { (void)m; }
 void plat_mutex_unlock(PlatMutex *m) { (void)m; }
-uint64_t plat_now_ns(void) { return 1; }
+static uint64_t g_now = 1;
+uint64_t plat_now_ns(void) { return g_now; }
 uint32_t players_generation(void) { return 0; }
 void players_line(int p, char *o, size_t n) { (void)p, (void)n, *o = 0; }
 int players_moving(void) { return 0; }
@@ -71,6 +72,26 @@ int main(void) {
         if (strlen(menu_tr(ITEMS[i].label)) >= sizeof v.row[0].label) printf("too long: %s\n", menu_tr(ITEMS[i].label)), g_bad = 1;
     }
     CHECK("lengths");
+    for (int l = 0; l < 3; l++) {   // the note about Boost Mode: on a PS4 Pro at a PS4's clock, whole, in each language
+        g_lang = l == 0 ? "en" : l == 1 ? "pt" : "es", g_gen++;
+        static const struct { int pro; unsigned mhz; int said; } on[] = {{1, 1596, 1}, {1, 2130, 0}, {0, 1596, 0}, {-1, 1596, 0}, {1, 0, 0}};
+        for (int i = 0; i < 5; i++) {
+            M.toast_t0 = 0, M.toast[0] = 0, M.toast_stays = 0, M.has_neo = on[i].pro, M.mhz = on[i].mhz;
+            boost_hint(1);
+            if ((M.toast_t0 != 0) != on[i].said || (on[i].said && strcmp(M.toast, menu_tr("PS4 Pro: turn on Boost Mode for more FPS"))))
+                printf("Boost Mode note: case %d in %s: \"%s\"\n", i, g_lang, M.toast), g_bad = 1;
+        }
+    }
+    CHECK("Boost Mode");
+    for (int i = 0; i < 8; i++) {   // notifications=off: what went wrong and what stays is still shown
+        const int quiet = i & 1, ok = i >> 1 & 1, stays = i >> 2 & 1;
+        QmView w;
+        M.quiet = quiet, M.toast_ok = ok, M.toast_stays = stays, M.toast_ns = HINT_NS, M.toast_t0 = 1, g_now = 1000000001;
+        quickmenu_view(&w);
+        if ((w.toast > 0.f) != (!quiet || !ok || stays)) printf("notifications: case %d shows %f\n", i, w.toast), g_bad = 1;
+    }
+    M.quiet = 0, M.toast_t0 = 0, M.toast_stays = 0;
+    CHECK("notifications");
     g_lang = "pt", g_gen++; if (strcmp(menu_tr("Close"), "Fechar")) g_bad = 1;
     g_lang = "auto", g_gen++; if (strcmp(menu_tr("Close"), "Cerrar")) g_bad = 1;
     g_lang = "en", g_gen++; if (strcmp(menu_tr("Close"), "Close")) g_bad = 1;

@@ -14,6 +14,12 @@
    "name": "memchr"
   },
   {
+   "kind": "memchr",
+   "hash": "6c2e3c2eab61ff149dbf45b10ef8fa9e",
+   "words": 45,
+   "name": "memchr"
+  },
+  {
    "kind": "memcmp",
    "hash": "fb7384e24d9cba9b16eee6b93fa6c0a6",
    "words": 64,
@@ -24,6 +30,12 @@
    "hash": "69f215a3b126af693e9ae58ace183b27",
    "words": 144,
    "name": "__memcpy_aarch64"
+  },
+  {
+   "kind": "memmove",
+   "hash": "5a9d5af48579f68077feb364b4955d01",
+   "words": 88,
+   "name": "__memmove_fast"
   },
   {
    "kind": "memmove",
@@ -38,6 +50,12 @@
    "name": "memmove"
   },
   {
+   "kind": "memmove",
+   "hash": "06cf4005055609754bc88325656f2d05",
+   "words": 120,
+   "name": "memmove"
+  },
+  {
    "kind": "memset",
    "hash": "81816ccdfedcac2097e2dbcc3669d869",
    "words": 52,
@@ -46,6 +64,12 @@
   {
    "kind": "memset",
    "hash": "75bd89346c3db97478144bb67f400e6c",
+   "words": 78,
+   "name": "memset"
+  },
+  {
+   "kind": "memset",
+   "hash": "6d0def0f4ed09c428ae94ce64392738e",
    "words": 78,
    "name": "memset"
   },
@@ -62,9 +86,21 @@
    "name": "strchr"
   },
   {
+   "kind": "strchr",
+   "hash": "708cccb0fbdc4b2c39f26113a9806f33",
+   "words": 11,
+   "name": "strchr"
+  },
+  {
    "kind": "strchrnul",
    "hash": "090cccaf1f6dce18d81791cad63e31df",
    "words": 104,
+   "name": "strchrnul"
+  },
+  {
+   "kind": "strchrnul",
+   "hash": "2c6e7d9df51c346aba5876894082e44e",
+   "words": 46,
    "name": "strchrnul"
   },
   {
@@ -83,6 +119,12 @@
    "kind": "strlen",
    "hash": "1345460d0368cc7e8deaddd547827ffa",
    "words": 30,
+   "name": "strlen"
+  },
+  {
+   "kind": "strlen",
+   "hash": "f60b6a5a52636f6347c65e236d364168",
+   "words": 23,
    "name": "strlen"
   },
   {

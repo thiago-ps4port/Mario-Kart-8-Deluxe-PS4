@@ -31,6 +31,7 @@ typedef struct Extent {
     int kind;            // 0 bytes, 1 file
     uint8_t *bytes;
     char *path;
+    const char *mod;       // it is read from there instead (fs_mods.inc)
     struct Extent *of;     // a piece of what is served in place of that extent's file (fs_rom_replace), if it is of the
     uint64_t from;         // file itself from there on
     uint64_t sum, moved;   // of a file that has such pieces: what tells that it is the right one, and where they begin
@@ -122,6 +123,9 @@ static int64_t pack_pread(void *out, uint64_t n, uint64_t at) {   // across the 
     return (int64_t)done;
 }
 
+static uint32_t mods_find(void);
+static void mods_serve(void);
+
 static int rom_load(void) {   // 0: the program has no RomFS
     const RtConfig *cfg = rt_config();
     char path[1024];
@@ -141,8 +145,8 @@ static int rom_load(void) {   // 0: the program has no RomFS
     memcpy(&g_rom_size, d + 8, 8);
     memcpy(&g_next, d + 16, 4);
     if (g_next > (end - p) / 24) rom_damaged(path);   // 24: a record without its bytes
-    g_ext = calloc(g_next + (uint64_t)ROM_MORE, sizeof *g_ext);
-    g_ext_max = g_next + ROM_MORE;
+    g_ext_max = g_next + ROM_MORE + mods_find();
+    g_ext = calloc(g_ext_max, sizeof *g_ext);
     for (uint32_t i = 0; i < g_next; i++) {
         Extent *e = &g_ext[i];
         uint32_t kind, len;
@@ -172,6 +176,7 @@ static int rom_load(void) {   // 0: the program has no RomFS
     pack_open(sum);
     g_rom_image = g_rom_size, g_rom_files = g_next;
     if (NX_ENGINE_UE) ue_cmdline_patch();
+    mods_serve();                       // (before the buttons: a file of a mod stays as it is)
     buttons_serve();
     rc_init();
     return 1;
@@ -208,14 +213,14 @@ static int rom_close_oldest(void) {   // holding g_rom_lock; 0: none is open tha
 
 static int64_t rom_pread(Extent *e, void *out, uint64_t n, uint64_t o) {
     static uint64_t clock;
-    if (g_pack_total) return pack_pread(out, n, e->place + o);
+    if (g_pack_total && !e->mod) return pack_pread(out, n, e->place + o);
     plat_wait_begins();
     plat_mutex_lock(&g_rom_lock);
     while (!e->f) {
         while (g_nopen >= ROM_OPEN_MAX && rom_close_oldest()) {}
         plat_mutex_unlock(&g_rom_lock);   // opening a file goes to the disk too: nobody else waits for that
         const uint64_t t0 = plat_now_ns();
-        PlatFile *f = plat_open(e->path, 0);
+        PlatFile *f = plat_open(e->mod ? e->mod : e->path, 0);
         const int error = errno;
         ahead_opened(plat_now_ns() - t0);
         plat_mutex_lock(&g_rom_lock);
@@ -226,7 +231,7 @@ static int64_t rom_pread(Extent *e, void *out, uint64_t n, uint64_t o) {
         if (!(e->f = f)) {   // (others may have taken what was left)
             if (rom_close_oldest()) continue;
             if ((error != EMFILE && error != ENFILE) || !g_open)
-                rt_fatal("fs: cannot open RomFS file %s (error %d, %d files open)", e->path, error, plat_open_files());
+                rt_fatal("fs: cannot open RomFS file %s (error %d, %d files open)", e->mod ? e->mod : e->path, error, plat_open_files());
             plat_mutex_unlock(&g_rom_lock);   // all of them are being read: one is free soon
             plat_sleep_ns(1000000);
             plat_mutex_lock(&g_rom_lock);
@@ -810,6 +815,26 @@ static void ue_cmdline_patch(void) {
     rt_log("fs: UECommandLine.txt not found in the RomFS file table: not patched");
 }
 
+static uint8_t *rom_entry(const Extent *file, uint64_t *data) {   // its entry in the file table as long as it is the file's own
+    uint64_t h[10];
+    rom_read(0, (uint8_t *)h, sizeof h);
+    Extent *t = h[0] == 0x50 ? ext_bytes_at(h[7], h[8]) : NULL;
+    *data = h[9];
+    for (uint64_t p = 0; t && p + 0x20 <= h[8];) {
+        uint8_t *e = t->bytes + (h[7] - t->off) + p;
+        uint64_t where, bytes;
+        uint32_t name;
+        memcpy(&where, e + 8, 8);
+        memcpy(&bytes, e + 16, 8);
+        memcpy(&name, e + 28, 4);
+        if (h[9] + where == file->off && bytes == file->size) return e;
+        p += (0x20 + (uint64_t)name + 3) & ~3ull;
+    }
+    return NULL;
+}
+
+#include "fs_mods.inc"
+
 // A file of the RomFS with other content (buttons.c): its entry in the file table (kept in memory, as above) is pointed
 // behind the end of the image, where the pieces follow each other. path: in the RomFS; old, size: its bytes before and
 // after, not fewer after; sum: FNV-1a of its first and its last ROM_SEEN bytes, compared when the game reads it; tied: it
@@ -820,22 +845,11 @@ int fs_rom_replace(const char *path, uint64_t old, uint64_t sum, const RomPiece 
     const size_t root = strlen(rt_config()->romfs_root) + 1;
     uint32_t i = 0;
     while (i < g_next && !(g_ext[i].kind == 1 && !g_ext[i].of && !strcmp(g_ext[i].path + root, path))) i++;
-    uint64_t h[10], at = (g_rom_size + 15) & ~15ull;
-    rom_read(0, (uint8_t *)h, sizeof h);
-    Extent *file = &g_ext[i], *t = i < g_next && file->size == old && h[0] == 0x50 ? ext_bytes_at(h[7], h[8]) : NULL;
-    uint8_t *entry = NULL;
-    for (uint64_t p = 0; t && !entry && p + 0x20 <= h[8];) {
-        uint8_t *e = t->bytes + (h[7] - t->off) + p;
-        uint64_t where, bytes;
-        uint32_t name;
-        memcpy(&where, e + 8, 8);
-        memcpy(&bytes, e + 16, 8);
-        memcpy(&name, e + 28, 4);
-        if (h[9] + where == file->off && bytes == old) entry = e;
-        p += (0x20 + (uint64_t)name + 3) & ~3ull;
-    }
+    uint64_t data, at = (g_rom_size + 15) & ~15ull;
+    Extent *file = &g_ext[i];
+    uint8_t *entry = i < g_next && file->size == old ? rom_entry(file, &data) : NULL;
     if (!entry || size < old || n > g_ext_max - g_next) return 0;
-    const uint64_t where = at - h[9];
+    const uint64_t where = at - data;
     memcpy(entry + 8, &where, 8);
     memcpy(entry + 16, &size, 8);
     file->sum = sum, file->moved = at, file->with = tied ? untied : NULL;

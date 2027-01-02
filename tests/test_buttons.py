@@ -296,6 +296,17 @@ class Pictures(unittest.TestCase):
         words = {"files": "", "name": "t.msbt", "labels": ["a", "b"], "words": {"Pro": "PS4"}}
         pictures.apply(b, "words", words, {}, [])
         pictures.apply(b, "text", {"files": "", "name": "t.msbt", "texts": {"c": "x<0.2:3200>"}}, {}, [])
+        # in all of them: one grows where another shrinks, tags and whole words stay
+        c = bytearray(msbt({"a": "Equipa<0.2:3200> Equipas", "b": "o utilizador", "c": "\u00e9pico pico"}))
+        room, all_ = len(c), {"files": "", "name": "*.msbt", "labels": "*"}
+        pictures.apply(c, "words", all_ | {"words": {"Equipa": "Equipe toda", "o utilizador": "voc\u00ea", "pico": "topo"}}, {}, [])
+        t = {k: bytes(c[a:z]) for k, (a, z) in pictures.messages(c, 0).items()}
+        self.assertEqual(len(c), room)
+        self.assertEqual(t["a"], pictures.message("Equipe toda<0.2:3200> Equipas"))
+        self.assertEqual(t["b"], pictures.message("voc\u00ea"))
+        self.assertTrue(t["c"].startswith(pictures.message("\u00e9pico topo")))
+        with self.assertRaisesRegex(Mistake, "needs"):
+            pictures.apply(c, "words", all_ | {"words": {"topo": "x" * 200}}, {}, [])
         self.assertEqual(len(b), size)
         found = {k: bytes(b[a:z]) for k, (a, z) in pictures.messages(b, 0).items()}
         self.assertEqual(found["a"], pictures.message("PS4 Controller"))

@@ -6,8 +6,10 @@
 
 #define OK 0u
 // The system's language and region: what every service that is asked for them answers.
-#define LANGUAGE "en-US"
-#define REGION 1u                                       // the Americas
+#define LANGUAGE (svc_language()->code)
+#define REGION (svc_language()->region)
+typedef struct { const char *set, *code; uint32_t region; } SvcLanguage;
+const SvcLanguage *svc_language(void);                  // setting game_language, read once
 
 // What a console that is not connected answers.
 #define NIFM_NOT_CONNECTED RT_RESULT(110, 300)          // nifm: there is no current connection

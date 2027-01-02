@@ -15,7 +15,8 @@
 //     their own bindings and fixed-function state ("game shaders" section below). A draw that cannot run that way is
 //     skipped, counted by reason; FF_GFX_FALLBACK=debug draws it with a fixed debug shader pair (shaders/debug.vert/frag)
 //     instead: attribute 0 as a clip-space position, one flat colour per game program. FF_GFX_SHADERS=0 uses the debug pair for every draw;
-//     FF_GFX_DRAWS=skip skips draws (frames then hold clears and copies only), =pixels maps attribute 0 from pixels.
+//     FF_GFX_DRAWS=skip skips draws (frames then hold clears and copies only; skip:N: all but the last three of every
+//     N frames, to profile the program on a slow GPU and still see where it is), =pixels maps attribute 0 from pixels.
 //     Geometry and tessellation stages are not run. Where a project says so ([gfx] geometry = "layer"), a program with
 //     a geometry stage rendering into a 3D / array target (UE's volume slices: the tonemapper's colour LUT,
 //     translucency lighting volumes) gets a layered pass, its vertex stage writing the layer from the instance index
@@ -1458,7 +1459,14 @@ static void cb_run(void) {
     rc_drain();
     uint64_t t0 = plat_now_ns();
     int was = part_to(PART_GPU);
-    VkResult r = vkWaitForFences(g.dev, 1, &g_fence, VK_TRUE, 30ull * 1000000000ull);
+    // (a second at a time: a console that slept in between comes back with the time gone and the GPU's work still to do)
+    VkResult r = VK_TIMEOUT;
+    for (int i = 0; i < 30 && r == VK_TIMEOUT; i++) {
+        const uint64_t at = plat_now_ns();
+        r = vkWaitForFences(g.dev, 1, &g_fence, VK_TRUE, 1000000000ull);
+        const uint64_t took = plat_now_ns() - at;
+        if (took > 5000000000ull) t0 += took, rt_log("vk: %.0f s went by in a wait of one: the console slept", took / 1e9);
+    }
     part_to(was);
     uint64_t waited = plat_now_ns() - t0;
     g_wait_ns += waited, g_waits++;
@@ -1881,6 +1889,7 @@ typedef struct VTex {
     nvn_texdesc desc;
     struct SView { uint32_t k[5]; VkImageView v; } *sv;   // shader views (sampled / storage), kept with the image
     int nsv, capsv;
+    struct CpuTex *cpu;       // the program may go on writing its storage with the CPU (cpu_tex_look)
 } VTex;
 
 static VTex **g_tex;   // open addressing on the key hash
@@ -1961,6 +1970,7 @@ static int is_int_format(VkFormat f) {
 }
 
 static void tex_upload_storage(VTex *v);
+static void cpu_tex_note(VTex *v);
 static int64_t g_trace_at = -2;   // (-1: off)
 static int (trace_on)(void);
 #define trace_on() (g_trace_at != -1 && trace_on())
@@ -1969,6 +1979,7 @@ static int (trace_on)(void);
 static uint64_t view_epoch = 1;
 static int g_use_untold;   // reg_view kept uses to itself (tex_uses)
 static void tex_uses(void);
+static void cpu_tex_drop(VTex *v);
 static void tex_destroy(VTex *v) {
     tex_uses();   // (while every registration's image is still there)
     view_epoch++;
@@ -1976,6 +1987,7 @@ static void tex_destroy(VTex *v) {
     for (int i = 0; i < v->nviews; i++) vkDestroyImageView(g.dev, v->views[i].v, NULL);
     for (int i = 0; i < v->nsv; i++) vkDestroyImageView(g.dev, v->sv[i].v, NULL);
     free(v->sv);
+    cpu_tex_drop(v);
     if (v->img) vkDestroyImage(g.dev, v->img, NULL);
     if (v->mem) imem_free(v->mem, v->blk, v->moff, v->bytes);
     free(v);
@@ -2179,6 +2191,7 @@ static VTex *tex_make(const tex_t *t, VTex **s, uint32_t fails) {   // s: its fr
                                {v->aspect, 0, VK_REMAINING_MIP_LEVELS, 0, VK_REMAINING_ARRAY_LAYERS}};
     vkCmdPipelineBarrier(g_cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0,
                          NULL, 1, &ib);
+    cpu_tex_note(v);
     tex_upload_storage(v);
     if (dg_rec) dg_tex_touch(v, 1);   // diag
     return v;
@@ -2322,6 +2335,93 @@ static void tex_upload_storage(VTex *v) {
     }
     barrier();
     v->from_guest = 1;
+}
+
+// Textures with pitch storage in memory that the CPU has are written there by the program itself, and it need not tell:
+// nn::font adds a letter to its 2048x1024 glyph texture when a text first needs it, long after the image was made (a
+// dialog showed only the letters of the one before). So their storage is compared once a present, in strips and by hash:
+// all of a texture that was used lately, else one part in eight, and what has changed is copied into the image. What the
+// GPU writes is the image's own from then on.
+static uint64_t hash_table(const void *p, size_t n);
+#define CPU_TEX 16
+#define CPU_STRIPS 64u
+struct CpuTex { VTex *v; uint32_t rows, n, next; uint64_t stride, sum[CPU_STRIPS]; };
+static struct CpuTex *g_cpu_tex[CPU_TEX];
+
+static uint64_t cpu_tex_sum(const struct CpuTex *c, uint32_t i) {
+    const uint32_t y = i * c->rows, n = c->v->h - y < c->rows ? c->v->h - y : c->rows;
+    return hash_table((const uint8_t *)(uintptr_t)c->v->addr + y * c->stride, (size_t)(n * c->stride) & ~(size_t)7);
+}
+
+static void cpu_tex_note(VTex *v) {   // before the image gets the storage's contents: what is written meanwhile is seen later
+    if (!(v->desc.flags & NVN_TEXTURE_FLAGS_LINEAR) || v->target != NVN_TEXTURE_TARGET_2D || v->compressed || v->levels > 1 ||
+        v->samples > 1 || v->aspect != VK_IMAGE_ASPECT_COLOR_BIT || v->tf.expand_rgb || v->tf.astc_bw || nvn_gpu_only(v->addr)) return;
+    nvn_texlayout L;
+    nvn_tex_layout(&v->desc, &L);
+    if (L.size > 16ull << 20 || !v->h || !cpu_src(v->addr, L.size)) return;
+    for (int i = 0; i < CPU_TEX; i++) {
+        if (g_cpu_tex[i]) continue;
+        struct CpuTex *c = calloc(1, sizeof *c);
+        if (!c) return;
+        c->v = v, c->stride = L.size / v->h, c->rows = (v->h + CPU_STRIPS - 1) / CPU_STRIPS;
+        c->n = (v->h + c->rows - 1) / c->rows;
+        for (uint32_t k = 0; k < c->n; k++) c->sum[k] = cpu_tex_sum(c, k);
+        g_cpu_tex[i] = v->cpu = c;
+        return;
+    }
+}
+
+static void cpu_tex_drop(VTex *v) {
+    for (int i = 0; v->cpu && i < CPU_TEX; i++) if (g_cpu_tex[i] == v->cpu) g_cpu_tex[i] = NULL;
+    free(v->cpu);
+    v->cpu = NULL;
+}
+
+static void cpu_tex_look(void) {   // as a submission begins, outside a render pass
+    static uint64_t at;
+    if (at == st.presents + 1) return;
+    at = st.presents + 1;
+    for (int i = 0; i < CPU_TEX; i++) {
+        struct CpuTex *c = g_cpu_tex[i];
+        if (!c) continue;
+        VTex *v = c->v;
+        if (v->gpu_written) {
+            cpu_tex_drop(v);
+            continue;
+        }
+        if (!cpu_src(v->addr, c->stride * v->h)) continue;
+        const uint32_t part = (c->n + 7) / 8;
+        uint32_t k = 0, end = c->n, changed = 0;
+        if (v->last_use + 16 < st.presents) {
+            k = c->next, end = k + part < c->n ? k + part : c->n;
+            c->next = end < c->n ? end : 0;
+            while (k < end && cpu_tex_sum(c, k) == c->sum[k]) k++;
+            if (k == end) continue;
+            k = 0, end = c->n;   // (the program is at it: all of it)
+        }
+        for (; k < end; k++) {
+            const uint64_t now = cpu_tex_sum(c, k);
+            if (now == c->sum[k]) continue;
+            changed++;
+            const uint32_t y = k * c->rows, ny = v->h - y < c->rows ? v->h - y : c->rows;
+            int bw, bh, bpb = nvn_fmt_bpb(v->fmt, &bw, &bh);
+            const uint64_t pitch = (uint64_t)v->w * (uint64_t)bpb, bytes = pitch * ny;
+            VkBuffer buf;
+            uint64_t off;
+            uint8_t *p = stage_upload(bytes, &buf, &off);
+            if (!p) break;   // (its sum stays the old one: tried again at the next present)
+            c->sum[k] = now;
+            const CJTexels t = {v->desc, 0, 0, 0, 1, y, ny, pitch, bytes};
+            texels_out(p, (const uint8_t *)(uintptr_t)v->addr, &t);
+            VkBufferImageCopy bic = {off, 0, 0, {v->aspect, 0, 0, 1}, {0, (int32_t)y, 0}, {v->w, ny, 1}};
+            barrier();
+            vkCmdCopyBufferToImage(g_cb, buf, v->img, VK_IMAGE_LAYOUT_GENERAL, 1, &bic);
+            barrier();
+        }
+        static int said;
+        if (changed && said < 8)
+            said++, rt_log("vk: the program wrote into a %ux%u texture (format %#x) in use: its image has it too", v->w, v->h, v->fmt);
+    }
 }
 
 // A 2D (array) view of one level and a layer range, for rendering
@@ -3093,12 +3193,13 @@ static VkPipeline pipeline_for(VkFormat attr, int topo_class) {
 }
 
 static int draws_mode(void) {   // 0 skip, 1 clip-space flat colour, 2 pixel-space flat colour
-    static int m = -1;
+    static int m = -1, every;
     if (m < 0) {
         const char *e = plat_getenv("FF_GFX_DRAWS");
-        m = e && !strcmp(e, "skip") ? 0 : e && !strcmp(e, "pixels") ? 2 : 1;
+        if (e && !strncmp(e, "skip:", 5)) every = atoi(e + 5);
+        m = e && !strncmp(e, "skip", 4) ? 0 : e && !strcmp(e, "pixels") ? 2 : 1;
     }
-    return m;
+    return !m && every > 3 && st.presents % (uint64_t)every >= (uint64_t)every - 3 ? 1 : m;
 }
 
 static int topology(int prim, VkPrimitiveTopology *t, int *cls) {
@@ -5332,7 +5433,7 @@ static uint64_t history_size;
 // records only. A torn tail is ignored on the next start.
 typedef struct { PipelineRecipe value; uint64_t checksum; } HistoryRow;
 #define HISTORY_ROWS 8192
-#define LIST_ROWS 4096   // the package's list (shaders/recipes.py: LIMIT)
+#define LIST_ROWS 8192   // the package's list (shaders/recipes.py: LIMIT)
 static uint64_t *history_sums;   // of that list's rows and of those that were there at the start, in order: never written
 static size_t history_nsums;
 static int by_u64(const void *a, const void *b) {
@@ -6704,6 +6805,8 @@ static int own_next(AheadPipe *a) {
     if (i + 1 == g_own_n) rt_log("vk: the history's last pipeline is being made");
     return 1;
 }
+int keep_coming(void) __attribute__((weak));   // fs_keep.c: the shader pack is being read into memory
+int keep_hurry(int on) __attribute__((weak));
 // What sessions here recorded. Rows that the package's list has by now leave the file, which holds only so many.
 static void history_read(void) {
     const int64_t len = plat_file_size(history_file);
@@ -6739,6 +6842,14 @@ static void history_read(void) {
     if (n && pb.by_files) {
         history_later(r, (uint32_t)n);
         return;
+    }
+    // Hundreds of these cost the disk two seeks each, side by side with the pack on its way into memory: that first, at
+    // full speed (3 to 4 s), and their shaders come from there
+    if (n > 200 && keep_hurry && keep_hurry(1)) {
+        const uint64_t t0 = plat_now_ns();
+        while (keep_coming() && plat_now_ns() - t0 < 15000000000ull) plat_sleep_ns(5000000);
+        keep_hurry(0);
+        rt_log("vk: the shader pack came first: %.1f s", (plat_now_ns() - t0) / 1e9);
     }
     if (n) warm_recipes(r, n, "history");
     free(row);
@@ -6816,7 +6927,6 @@ static int recipe_key(GKey *k, const GfxShader *vs, const GfxShader *fs, int has
 #define AHEAD_HEAP (40ull << 20)      // left free in the heap
 #define AHEAD_DIRECT (96ull << 20)    // the largest free block of direct memory
 static int g_low_seen;   // (tex_trim, below)
-int keep_coming(void) __attribute__((weak));   // fs_keep.c: the shader pack is being read into memory
 static int ahead_make(int me, int own_only);
 static int ahead_step(int me) {
     static int busy;
@@ -8301,7 +8411,7 @@ static void submit_run(const uint64_t *handles, int n, uint64_t fence) {
     g_cs_fresh = 0;
     if (dg_rec) dg_submit_begin(handles, n);   // diag: a frame capture records the submission
     int cpu_only = metadata_only(handles, n);
-    if (!cpu_only) cb_begin();
+    if (!cpu_only) cb_begin(), cpu_tex_look();
     for (int i = 0; i < n; i++) replay(handles[i], 0);
     if (cpu_only) {
         // Publish counter writes in order before advancing the same fence below.

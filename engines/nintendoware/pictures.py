@@ -15,7 +15,9 @@ name, and `name` a file or a texture in it:
                                              { cross = [x, y] } puts that sign on a disc in the disc's own colour
   [[keys]]      files, name, keys            key frames of an animation (BFLAN): [pane, what, frame, old, new], what: 0, 1
                                              its place, 8, 9 its size. when = "cross" or "circle": only if that confirms
-  [[words]]     files, name, labels, words   in these messages of a text file each word on the left becomes the right one
+  [[words]]     files, name, labels, words   in these messages of a text file each word on the left becomes the right one,
+                                             in the order of the list; labels = "*": in all of them, and name may have
+                                             a * too. They share their room then: one may grow where others shrink
   [[text]]      files, name, texts           whole messages, { label = "text" }; <group.tag:hex> is one of the game's tags
 
 inside = "name.szs" in any of these: the file is in such a Yaz0 archive (or several, with *) within the archive.
@@ -213,6 +215,9 @@ def message(text):
     return out + b"\0\0"
 
 
+LETTER = "[A-Za-z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f]"
+
+
 def words(b, words):
     """A text with other words. Tags stay as they are"""
     out, i, plain = b"", 0, ""
@@ -220,7 +225,7 @@ def words(b, words):
     def done():
         text = plain
         for old, new in words.items():
-            text = re.sub(f"(?<![A-Za-z]){re.escape(old)}(?![A-Za-z])", new, text)
+            text = re.sub(rf"(?<!{LETTER}){re.escape(old)}(?!{LETTER})", new, text)
         return text.encode("utf-16-le", "surrogatepass")
     while i + 1 < len(b):
         code, = U("<H", b, i)
@@ -231,6 +236,23 @@ def words(b, words):
             plain += chr(code)
         i += size or 2
     return out + done()
+
+
+def words_all(b, start, change, what):
+    """Every text of the MSBT at b[start:] with other words, packed anew into the room that all have together"""
+    messages(b, start)                                      # (it is one this can read)
+    at = start + 0x20
+    for _ in range(U("<H", b, start + 14)[0]):
+        size, p = U("<I", b, at + 4)[0], at + 16
+        if bytes(b[at:at + 4]) == b"TXT2":
+            n, = U("<I", b, p)
+            starts = [*U(f"<{n}I", b, p + 4), size]
+            new, where = b"", []
+            for a, z in zip(starts, starts[1:]):
+                where.append(4 + 4 * n + len(new))
+                new += words(bytes(b[p + a:p + z]), change)
+            write(b, p, p + size, struct.pack(f"<{n + 1}I", n, *where) + new, what)
+        at = -(-(p + size) // 16) * 16
 
 
 def write(b, start, end, new, what):
@@ -371,6 +393,13 @@ def apply(b, kind, entry, signs, shown):
             raise Missing("none of its icons is in it")
         return
     name = entry["name"]
+    if kind == "words" and entry["labels"] == "*":
+        found = [(n, a) for n, a, z in parts(b) if fnmatch.fnmatchcase(n or name, name) and b[a:a + 8] == b"MsgStdBn"]
+        if not found:
+            raise Missing(f"there is no {name} in it")
+        for n, a in found:
+            words_all(b, a, entry["words"], n or name)
+        return
     if kind in ("picture", "signs"):
         found = [t for _, a, z in parts(b) if b[a:a + 4] == b"BNTX" for t in textures(b, a) if t.name == name]
     else:

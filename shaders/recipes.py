@@ -9,7 +9,7 @@ import struct
 from . import ShaderError
 
 SIZE, MAGIC, STATE = 1136, 0x314A584E, 80
-LIMIT = 4096                                # LIST_ROWS: the runtime reads no list with more
+LIMIT = 8192                                # LIST_ROWS: the runtime reads no list with more
 # In the state: colour formats 0..32, depth and stencil format, then ten u32 (COUNTS), the vertex input, the blending
 DEPTH, COUNTS, ATTRIBUTES, BINDINGS, BLENDING, STATE_END = 32, 40, 80, 592, 796, 1052
 NCOLOR, SAMPLES, TOPOLOGY, NATTR, NBIND, POLYGON, CLAMP, A2C, LAYERED, BATCHED = range(COUNTS, COUNTS + 40, 4)

@@ -18,7 +18,7 @@ static uint64_t g_size, g_taken;
 static _Atomic uint64_t g_have;   // bytes read so far, from the beginning
 static int g_pins, g_dying;       // under g_lock: copies out of it under way, and the thread; it goes when they end
 static int (*g_busy)(void);
-static atomic_int g_failed;
+static atomic_int g_failed, g_hurry;
 
 static void drop(void) {   // holding g_lock
     plat_high_give(g_p, 0, g_taken);
@@ -35,7 +35,7 @@ static void keep_thread(void *arg) {
     uint64_t at = 0, waited = 0;
     plat_thread_name("keeps a file");
     while (!g_failed && at < g_size && keep_bytes()) {
-        for (int i = 0; i < WAIT_MS / 2 && g_busy(); i++) plat_sleep_ns(2000000), waited++;
+        for (int i = 0; i < WAIT_MS / 2 && !g_hurry && g_busy(); i++) plat_sleep_ns(2000000), waited++;
         const uint64_t n = g_size - at < PART ? g_size - at : PART;
         if (plat_pread(arg, g_p + at, n, at) != (int64_t)n) g_failed = 1;
         else atomic_store_explicit(&g_have, at += n, memory_order_release);
@@ -76,6 +76,7 @@ int keep_read(uint8_t *out, uint64_t off, uint64_t n) {
 }
 
 int keep_coming(void) { return keep_bytes() && atomic_load_explicit(&g_have, memory_order_relaxed) < g_size && !g_failed; }
+int keep_hurry(int on) { return g_hurry = on, keep_coming(); }
 uint64_t keep_bytes(void) {
     plat_mutex_lock(&g_lock);
     const uint64_t n = g_p && !g_dying ? g_taken : 0;

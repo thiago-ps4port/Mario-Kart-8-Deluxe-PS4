@@ -57,6 +57,6 @@ fps_position = "top_right"   # the items of a race and the menus' options are at
 
 [ps4]
 title_id = "MKDX15200"
-version = "00.08"
+version = "00.09"
 data = "package"             # the whole game in the package; "beside": a small package, files in /data/MKDX15200/game
 require = ["shader_pack"]    # "pipelines" and "driver_cache" too, once you have made them (docs/BUILDING.md, step 7)

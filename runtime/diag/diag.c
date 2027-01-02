@@ -660,7 +660,11 @@ static void profile_thread(void *arg) {
     snprintf(path, sizeof path, "%s/profile_%03d.txt", dir, idx);
     int sig = prof_install();
     uint64_t period = 10000000ull;   // 10 ms per round
-    uint32_t cap = (uint32_t)((uint64_t)seconds * 100 * 64 + 4096);
+#ifndef FF_PS4
+    const char *pe = plat_getenv("FF_DIAG_PROFILE_MS");   // (on the PC: 1 to 10)
+    if (pe && atoi(pe) >= 1 && atoi(pe) <= 10) period = (uint64_t)atoi(pe) * 1000000ull;
+#endif
+    uint32_t cap = (uint32_t)((uint64_t)seconds * (1000000000ull / period) * 64 + 4096);
     g_samples = calloc(cap, sizeof *g_samples);
     if (!g_samples) {
         status_set("Profile: out of memory");
@@ -722,13 +726,13 @@ static void profile_thread(void *arg) {
     size_t bcap = 1 << 20, bn = 0;
     char *b = malloc(bcap);
 #define OUT(...) do { if (bn + 512 > bcap) b = realloc(b, bcap *= 2); bn += (size_t)snprintf(b + bn, bcap - bn, __VA_ARGS__); } while (0)
-    OUT("%s CPU profile %d: %.1f s, %u samples (%s), %llu rounds of 10 ms\n", NX_NAME, idx, secs, n,
-        sig ? "host pc by SIGPROF" : "no signals here: SVC census only", (unsigned long long)rounds);
+    OUT("%s CPU profile %d: %.1f s, %u samples (%s), %llu rounds of %d ms\n", NX_NAME, idx, secs, n,
+        sig ? "host pc by SIGPROF" : "no signals here: SVC census only", (unsigned long long)rounds, (int)(period / 1000000));
     OUT("Lines: share of all samples, samples, function. 'game X' = lifted game code of guest function X; 'rt X' = the "
         "runtime; 'system' = libkernel / the driver / a system call (see the thread's SVCs below);\n'eboot elf+0x..' = "
         "runtime code of the PS4 eboot: llvm-symbolizer --obj=<the package's nx_live-*.elf> 0x...\n\n");
     OUT("== top functions, all threads\n");
-    for (int i = 0; i < nall && i < 60; i++) OUT("%6.2f%% %7u  %s\n", n ? all[i].n * 100.0 / n : 0, all[i].n, all[i].name);
+    for (int i = 0; i < nall && i < 4000; i++) OUT("%6.2f%% %7u  %s\n", n ? all[i].n * 100.0 / n : 0, all[i].n, all[i].name);
     OUT("\n== per thread (samples; share of that thread's samples)\n");
     for (int s = 0; s < DT_MAX; s++) {
         if (!per_thread[s] && !svc_rounds[s]) continue;
