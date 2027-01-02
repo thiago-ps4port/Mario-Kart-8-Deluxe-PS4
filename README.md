@@ -50,12 +50,20 @@ stutter until you add them ([build guide](docs/BUILDING.md), step 11).
 - **Faster start and fewer stops.** The port reads its list of pipelines faster, and the package can hold more of them.
 - **Game language.** Brazilian Portuguese, English or Spanish, in the quick menu. "Auto" takes the console's language.
 - **Missing letters fixed.** Some notices, such as the one for a new vehicle part, were shown with letters missing.
-- **Mods.** Files in `/data/MKDX15200/mods/` take the place of the game's, and the quick menu turns them on and off. Put them
-  as in the RomFS (`mods/Course/...`) or each mod in its own folder (`mods/<name>/romfs/...`). Code mods, new files and DLC
-  files are not supported.
-- **Notifications.** They can be hidden. On a PS4 Pro, a note says when Boost Mode is off.
-- **Game threads (experimental).** "All cores" lets the game use the processor more freely. It may crash.
+- **Notifications.** The short notes in the corner can be hidden.
 - **Rest mode.** A crash after the console came back from rest mode should be gone. Not confirmed on a console yet.
+
+### Experimental
+
+These three need more testing. If something goes wrong, turn them off first.
+
+- **Mods.** Files in `/data/MKDX15200/mods/` take the place of the game's. Put them as in the RomFS (`mods/Course/...`) or
+  each mod in its own folder (`mods/<name>/romfs/...`). Only tried on a PC so far. Code mods, new files and DLC files are not
+  supported. To turn them off: quick menu, "Mods".
+- **Boost Mode on a PS4 Pro.** It is a setting of the console (Settings > System) that runs the processor at 2.13 GHz instead
+  of 1.6. The port works with it, and a note says when it is off. The gain has not been measured yet.
+- **More processor cores.** Quick menu, "Game threads", "All cores": the game's threads may all run at once. It may be faster
+  with several players, and it may crash. It is off by default.
 
 ### What's still missing
 
